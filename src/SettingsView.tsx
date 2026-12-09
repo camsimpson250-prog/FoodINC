@@ -22,13 +22,13 @@ export default function SettingsView({ profile, weights, user, cloud, onSave, on
       </div>
       <div className="card">
         <h2>Micronutrients to track</h2>
-        <p className="small muted">These show on your Today screen with your daily target.</p>
+        <p className="small muted">Tap to turn on or off. Checked ones ({profile.micros.length} of {MICROS.length}) show on your Today screen with your daily target.</p>
         {groups.map((g) => (
           <div key={g}>
             <p className="sub small muted">{g}</p>
             <div className="chips">
               {MICROS.filter((k) => (NUTRIENTS[k] as { group: string }).group === g).map((k) => (
-                <button key={k} className={`chip ${profile.micros.includes(k) ? 'sel' : ''}`} onClick={() => toggle(k)}>{NUTRIENTS[k].label}</button>
+                <button key={k} className={`chip ${profile.micros.includes(k) ? 'sel' : ''}`} aria-pressed={profile.micros.includes(k)} onClick={() => toggle(k)}>{profile.micros.includes(k) ? '✓ ' : ''}{NUTRIENTS[k].label}</button>
               ))}
             </div>
           </div>
