@@ -69,3 +69,11 @@ test('USDA full record portions become servings', () => {
   ] })
   assert.deepEqual(f.servings.map((s) => s.label), ['1 medium (7" to 7-7/8" long) (118 g)', '1 cup, sliced (150 g)'])
 })
+
+import { barcodeVariants, upcEtoA } from '../api/food.ts'
+test('barcode variants cover UPC-A, EAN-13, GTIN-14 and UPC-E', () => {
+  assert.deepEqual(barcodeVariants('011110503688'), ['011110503688', '0011110503688', '00011110503688'])
+  assert.ok(barcodeVariants('0011110503688').includes('011110503688'))
+  assert.equal(upcEtoA('04252614'), '042100005264')
+  assert.ok(barcodeVariants('04252614').includes('042100005264'))
+})

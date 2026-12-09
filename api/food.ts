@@ -21,7 +21,7 @@ interface FdcMeasure { disseminationText?: string; gramWeight?: number }
 interface FdcPortion { amount?: number; modifier?: string; portionDescription?: string; gramWeight?: number; measureUnit?: { name?: string } }
 interface FdcFood {
   fdcId: number; description: string; brandOwner?: string; brandName?: string; dataType?: string
-  servingSize?: number; servingSizeUnit?: string; householdServingFullText?: string
+  servingSize?: number; servingSizeUnit?: string; householdServingFullText?: string; gtinUpc?: string
   foodNutrients?: FdcNutrient[]; foodMeasures?: FdcMeasure[]; foodPortions?: FdcPortion[]
 }
 
@@ -93,18 +93,40 @@ export function normalizeOff(p: OffProduct, code: string): FoundFood | null {
   return { id: `off:${code}`, name: name || `Barcode ${code}`, brand: brand || undefined, source: 'off', per100, servings }
 }
 
+/* ---------- barcodes ---------- */
+/** Expand an 8-digit UPC-E to its 12-digit UPC-A. */
+export function upcEtoA(e: string): string | null {
+  if (!/^[01]\d{7}$/.test(e)) return null
+  const [ns, d1, d2, d3, d4, d5, d6, check] = e.split('')
+  const body = d6 <= '2' ? `${d1}${d2}${d6}0000${d3}${d4}${d5}` : d6 === '3' ? `${d1}${d2}${d3}00000${d4}${d5}` : d6 === '4' ? `${d1}${d2}${d3}${d4}00000${d5}` : `${d1}${d2}${d3}${d4}${d5}0000${d6}`
+  return `${ns}${body}${check}`
+}
+
+/** The same product number written the ways databases store it: 12-digit UPC, 13-digit EAN, 14-digit GTIN. */
+export function barcodeVariants(code: string): string[] {
+  const c = code.replace(/\D/g, '')
+  const base = upcEtoA(c) ?? c
+  const core = base.replace(/^0+/, '')
+  const out = [c, base]
+  for (const len of [12, 13, 14]) if (core.length <= len) out.push(core.padStart(len, '0'))
+  return [...new Set(out)].filter((x) => x.length >= 8)
+}
+
 /* ---------- handler ---------- */
 const json = (body: unknown, status = 200, cache = 86400) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': `public, s-maxage=${cache}, stale-while-revalidate=604800` } })
 
 const FDC_KEY = () => process.env.FDC_API_KEY || 'DEMO_KEY'
 
-async function searchFdc(q: string, extra = ''): Promise<FoundFood[]> {
+async function searchFdcRaw(q: string, extra = ''): Promise<FdcFood[]> {
   const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${FDC_KEY()}&query=${encodeURIComponent(q)}&pageSize=25${extra}`
   const r = await fetch(url)
   if (!r.ok) throw new Error(`USDA ${r.status}`)
-  const data = (await r.json()) as { foods?: FdcFood[] }
-  return (data.foods ?? []).map(normalizeFdc).filter((f) => f.per100.kcal != null || f.per100.protein != null)
+  return ((await r.json()) as { foods?: FdcFood[] }).foods ?? []
+}
+
+async function searchFdc(q: string, extra = ''): Promise<FoundFood[]> {
+  return (await searchFdcRaw(q, extra)).map(normalizeFdc).filter((f) => f.per100.kcal != null || f.per100.protein != null)
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -120,15 +142,22 @@ export async function GET(request: Request): Promise<Response> {
       return json({ foods: [normalizeFdc((await r.json()) as FdcFood)] }, 200, 604800)
     }
     if (barcode.length >= 8) {
-      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=code,product_name,product_name_en,brands,serving_size,serving_quantity,nutriments`, { headers: { 'user-agent': 'FoodINC/1.0 (personal nutrition tracker)' } })
-      if (r.ok) {
+      const codes = barcodeVariants(barcode)
+      // Open Food Facts: try the EAN-13 and UPC-A forms.
+      for (const code of codes.filter((c) => c.length === 13 || c.length === 12 || c === barcode).slice(0, 3)) {
+        const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=code,product_name,product_name_en,brands,serving_size,serving_quantity,nutriments`, { headers: { 'user-agent': 'FoodINC/1.0 (personal nutrition tracker)' } }).catch(() => null)
+        if (!r?.ok) continue
         const d = (await r.json()) as { status?: number; product?: OffProduct }
-        const f = d.status === 1 && d.product ? normalizeOff(d.product, barcode) : null
-        if (f) return json({ foods: [f] })
+        const f = d.status === 1 && d.product ? normalizeOff(d.product, code) : null
+        if (f && f.per100.kcal != null) return json({ foods: [f] })
       }
-      // Not in Open Food Facts: USDA's branded foods are searchable by UPC.
-      const usda = await searchFdc(barcode, '&dataType=Branded').catch(() => [])
-      return json({ foods: usda.slice(0, 3) }, 200, usda.length ? 86400 : 3600)
+      // USDA branded foods (store brands like Kroger are well covered) are searchable by UPC/GTIN.
+      for (const code of codes.filter((c) => c.length >= 12)) {
+        const found = await searchFdcRaw(code, '&dataType=Branded').catch(() => [])
+        const exact = found.filter((f) => f.gtinUpc && codes.includes(f.gtinUpc.replace(/\D/g, '')))
+        if (exact.length) return json({ foods: exact.slice(0, 3).map(normalizeFdc) })
+      }
+      return json({ foods: [] }, 200, 3600)
     }
     if (q.length < 2) return json({ foods: [] }, 200, 60)
     // Whole foods first (Foundation / SR Legacy), then branded products.
