@@ -47,3 +47,6 @@ export interface Entry {
   /** Set when one batch or weekly meal was split evenly across several days. */
   spread?: { group: string; part: number; of: number }
 }
+
+/** A saved group of foods that can be logged again in one tap. */
+export interface SavedMeal { id: string; name: string; items: { food: Food; g: number; amount: string }[]; updated: number }

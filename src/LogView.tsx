@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import AddFood from './AddFood'
 import AmountPicker from './AmountPicker'
+import SaveMeal from './SaveMeal'
 import { rid, shiftDate, todayLocal } from './logic'
 import { fmt, scale, sum } from './nutrients'
-import { MEAL_LABEL, MEALS, type Entry, type Food, type Meal } from './types'
+import { MEAL_LABEL, MEALS, type Entry, type Food, type Meal, type SavedMeal } from './types'
 import type { Suggestion } from './recommend'
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
   onSave: (e: Entry) => void; onDelete: (id: string) => void
   onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void
   ideasFor: (date: string) => Suggestion[]
+  meals: SavedMeal[]; onSaveMeal: (m: SavedMeal) => void; onDeleteMeal: (id: string) => void
 }
 
 export const dateLabel = (d: string) => {
@@ -23,7 +25,8 @@ export const dateLabel = (d: string) => {
 
 export const defaultMeal = (): Meal => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack' }
 
-export default function LogView({ date, onDate, entries, foods, onSave, onDelete, onSaveFood, onDeleteFood, ideasFor }: Props) {
+export default function LogView({ date, onDate, entries, foods, onSave, onDelete, onSaveFood, onDeleteFood, ideasFor, meals, onSaveMeal, onDeleteMeal }: Props) {
+  const [saving, setSaving] = useState<Meal | null>(null)
   const [adding, setAdding] = useState<Meal | null>(null)
   const [edit, setEdit] = useState<Entry | null>(null)
   const day = useMemo(() => entries.filter((e) => e.date === date).sort((a, b) => a.at - b.at), [entries, date])
@@ -62,12 +65,16 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
                 )
               })}
             </ul>
-            <button className="addfood" onClick={() => setAdding(m)}>+ Add food</button>
+            <div className="mealfoot">
+              <button className="addfood" onClick={() => setAdding(m)}>+ Add food</button>
+              {list.length > 0 && <button className="savemeal" onClick={() => setSaving(m)}>Save meal</button>}
+            </div>
           </div>
         )
       })}
       {adding && (
-        <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
+        <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} meals={meals} onDeleteMeal={onDeleteMeal}
+          onAddMeal={(sm, mult) => sm.items.forEach((i, k) => onSave({ id: `${date}-${rid()}`, date, meal: adding, food: i.food, g: i.g * mult, amount: mult === 1 ? i.amount : `${mult} × ${i.amount}`, at: Date.now() + k }))} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
           onAdd={(food, g, amount, days) => {
             if (days <= 1) return onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g, amount, at: Date.now() })
             const group = rid()
@@ -77,6 +84,7 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
             }
           }} />
       )}
+      {saving && <SaveMeal items={day.filter((e) => e.meal === saving)} defaultName={`My ${MEAL_LABEL[saving].toLowerCase()}`} onSave={onSaveMeal} onClose={() => setSaving(null)} />}
       {edit && (
         <div className="sheet" role="dialog" aria-modal="true">
           <div className="sheethead"><h2>Edit entry</h2><button className="ghost x" onClick={() => setEdit(null)}>Close</button></div>

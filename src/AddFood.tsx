@@ -4,12 +4,13 @@ import CustomFoodForm from './CustomFoodForm'
 import Scanner from './Scanner'
 import { lookupBarcode, searchFoods } from './foodapi'
 import { fmt } from './nutrients'
-import type { Entry, Food, Meal } from './types'
+import type { Entry, Food, Meal, SavedMeal } from './types'
+import { scale, sum } from './nutrients'
 import type { Suggestion } from './recommend'
 import { MEAL_LABEL } from './types'
 
-type Mode = 'search' | 'scan' | 'ideas' | 'recent' | 'mine' | 'create'
-interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[] }
+type Mode = 'search' | 'scan' | 'meals' | 'ideas' | 'recent' | 'mine' | 'create'
+interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[]; meals: SavedMeal[]; onAddMeal: (m: SavedMeal, mult: number) => void; onDeleteMeal: (id: string) => void }
 
 function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) => void; onEdit?: (f: Food) => void }) {
   return (
@@ -31,7 +32,9 @@ function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) 
   )
 }
 
-export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose, ideas }: Props) {
+export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose, ideas, meals, onAddMeal, onDeleteMeal }: Props) {
+  const [openMeal, setOpenMeal] = useState<SavedMeal | null>(null)
+  const [mult, setMult] = useState(1)
   const [mode, setMode] = useState<Mode>('search')
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Food[] | null>(null)
@@ -91,6 +94,36 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
       </>
     )
     if (mode === 'scan') return busy ? <p className="muted">Looking up…</p> : <Scanner onCode={scanned} />
+    if (mode === 'meals') {
+      if (openMeal) {
+        const n = sum(openMeal.items.map((i) => scale(i.food.per100, i.g * mult)))
+        return (
+          <div className="amount">
+            <h3>{openMeal.name}</h3>
+            <ul className="ideas">{openMeal.items.map((i, k) => <li key={k}><div><span className="fname">{i.food.name}</span><small>{mult === 1 ? i.amount : `${mult} × ${i.amount}`}</small></div></li>)}</ul>
+            <div className="chips">{[0.5, 1, 1.5, 2].map((m) => <button key={m} className={`chip ${mult === m ? 'sel' : ''}`} onClick={() => setMult(m)}>{m === 0.5 ? 'Half' : m === 1 ? 'Full' : `${m}×`}</button>)}</div>
+            <div className="macros">
+              <span><b>{fmt(n.kcal, 'kcal')}</b> kcal</span><span><b>{fmt(n.protein, 'g')}</b> protein</span><span><b>{fmt(n.carbs, 'g')}</b> carbs</span><span><b>{fmt(n.fat, 'g')}</b> fat</span>
+            </div>
+            <div className="addrow">
+              <button className="ghost" onClick={() => setOpenMeal(null)}>Back</button>
+              <button className="primary grow" onClick={() => { onAddMeal(openMeal, mult); onClose() }}>Add to {MEAL_LABEL[meal].toLowerCase()}</button>
+            </div>
+            <button className="ghost wide danger" onClick={() => { onDeleteMeal(openMeal.id); setOpenMeal(null) }}>Delete saved meal</button>
+          </div>
+        )
+      }
+      return meals.length ? (
+        <ul className="foodlist">
+          {[...meals].sort((a, b) => b.updated - a.updated).map((m) => (
+            <li key={m.id}><button onClick={() => { setOpenMeal(m); setMult(1) }}>
+              <span className="fname">{m.name}</span>
+              <small>{m.items.length} item{m.items.length === 1 ? '' : 's'} · {fmt(sum(m.items.map((i) => scale(i.food.per100, i.g))).kcal, 'kcal')} kcal</small>
+            </button></li>
+          ))}
+        </ul>
+      ) : <p className="muted">No saved meals yet. After you log a meal, tap "Save meal" under it to reuse it here.</p>
+    }
     if (mode === 'ideas') return ideas.length ? (
       <ul className="foodlist">
         {ideas.map((x) => (
@@ -115,7 +148,7 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
     )
   }
 
-  const MODES: [Mode, string][] = [['search', 'Search'], ['scan', 'Scan'], ['ideas', 'Ideas'], ['recent', 'Recent'], ['mine', 'My foods'], ['create', 'Create']]
+  const MODES: [Mode, string][] = [['search', 'Search'], ['scan', 'Scan'], ['meals', 'Meals'], ['ideas', 'Ideas'], ['recent', 'Recent'], ['mine', 'My foods'], ['create', 'Create']]
   return (
     <div className="sheet" role="dialog" aria-modal="true">
       <div className="sheethead">

@@ -2,9 +2,9 @@ import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
 import { collection, deleteDoc, doc, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, setDoc, where, type Firestore } from 'firebase/firestore'
 import { firebaseConfig } from './firebase-config'
-import { emptyProfile, type Entry, type Food, type Profile, type WeightLog } from './types'
+import { emptyProfile, type Entry, type Food, type Profile, type SavedMeal, type WeightLog } from './types'
 
-export interface Snapshot { profile: Profile; weights: WeightLog; entries: Entry[]; foods: Food[]; pending: boolean }
+export interface Snapshot { profile: Profile; weights: WeightLog; entries: Entry[]; foods: Food[]; meals: SavedMeal[]; pending: boolean }
 export type Listener = (s: Snapshot) => void
 
 export interface Store {
@@ -16,9 +16,11 @@ export interface Store {
   deleteEntry(id: string): void
   saveFood(f: Food): void
   deleteFood(id: string): void
+  saveMeal(m: SavedMeal): void
+  deleteMeal(id: string): void
 }
 
-export const emptySnapshot = (): Snapshot => ({ profile: emptyProfile(), weights: {}, entries: [], foods: [], pending: false })
+export const emptySnapshot = (): Snapshot => ({ profile: emptyProfile(), weights: {}, entries: [], foods: [], meals: [], pending: false })
 const fixProfile = (p?: Partial<Profile>): Profile => ({ ...emptyProfile(), ...p })
 // Firestore ids can't contain '/'.
 const docId = (id: string) => id.replace(/\//g, '_')
@@ -29,20 +31,20 @@ const since = () => new Date(Date.now() - HISTORY_DAYS * 864e5).toISOString().sl
 
 /* ---------- local (no Firebase config) ---------- */
 const LKEY = 'foodinc-v1'
-interface Local { profile: Profile; weights: WeightLog; entries: Record<string, Entry>; foods: Record<string, Food> }
+interface Local { profile: Profile; weights: WeightLog; entries: Record<string, Entry>; foods: Record<string, Food>; meals: Record<string, SavedMeal> }
 function readLocal(): Local {
   try {
     const v = JSON.parse(localStorage.getItem(LKEY) || '')
-    return { profile: fixProfile(v.profile), weights: v.weights ?? {}, entries: v.entries ?? {}, foods: v.foods ?? {} }
+    return { profile: fixProfile(v.profile), weights: v.weights ?? {}, entries: v.entries ?? {}, foods: v.foods ?? {}, meals: v.meals ?? {} }
   } catch {
-    return { profile: emptyProfile(), weights: {}, entries: {}, foods: {} }
+    return { profile: emptyProfile(), weights: {}, entries: {}, foods: {}, meals: {} }
   }
 }
 
 export function localStore(): Store {
   let s = readLocal()
   const subs = new Set<Listener>()
-  const snap = (): Snapshot => ({ profile: s.profile, weights: s.weights, entries: Object.values(s.entries), foods: Object.values(s.foods), pending: false })
+  const snap = (): Snapshot => ({ profile: s.profile, weights: s.weights, entries: Object.values(s.entries), foods: Object.values(s.foods), meals: Object.values(s.meals), pending: false })
   const emit = () => {
     try { localStorage.setItem(LKEY, JSON.stringify(s)) } catch { /* storage full or blocked */ }
     subs.forEach((cb) => cb(snap()))
@@ -57,6 +59,8 @@ export function localStore(): Store {
     deleteEntry(id) { s = { ...s, entries: without(s.entries, id) }; emit() },
     saveFood(f) { s = { ...s, foods: { ...s.foods, [f.id]: f } }; emit() },
     deleteFood(id) { s = { ...s, foods: without(s.foods, id) }; emit() },
+    saveMeal(m) { s = { ...s, meals: { ...s.meals, [m.id]: m } }; emit() },
+    deleteMeal(id) { s = { ...s, meals: without(s.meals, id) }; emit() },
   }
 }
 
@@ -103,6 +107,7 @@ export function cloudStore(uid: string): Store {
   const wcol = collection(db, 'users', uid, 'weights')
   const ecol = collection(db, 'users', uid, 'entries')
   const fcol = collection(db, 'users', uid, 'foods')
+  const mcol = collection(db, 'users', uid, 'meals')
   const report = (e: unknown) => console.error('Save failed', e)
   return {
     mode: 'cloud',
@@ -115,6 +120,7 @@ export function cloudStore(uid: string): Store {
         onSnapshot(wcol, (q) => { s.weights = Object.fromEntries(q.docs.map((d) => [d.id, (d.data() as { kg: number }).kg])); emit() }, report),
         onSnapshot(query(ecol, where('date', '>=', since())), { includeMetadataChanges: true }, (q) => { s.entries = q.docs.map((d) => d.data() as Entry); pend.e = q.metadata.hasPendingWrites; emit() }, report),
         onSnapshot(fcol, (q) => { s.foods = q.docs.map((d) => d.data() as Food); emit() }, report),
+        onSnapshot(mcol, (q) => { s.meals = q.docs.map((d) => d.data() as SavedMeal); emit() }, report),
       ]
       return () => unsubs.forEach((u) => u())
     },
@@ -125,5 +131,7 @@ export function cloudStore(uid: string): Store {
     deleteEntry(id) { deleteDoc(doc(ecol, docId(id))).catch(report) },
     saveFood(f) { setDoc(doc(fcol, docId(f.id)), clean(f)).catch(report) },
     deleteFood(id) { deleteDoc(doc(fcol, docId(id))).catch(report) },
+    saveMeal(m) { setDoc(doc(mcol, m.id), clean(m)).catch(report) },
+    deleteMeal(id) { deleteDoc(doc(mcol, id)).catch(report) },
   }
 }

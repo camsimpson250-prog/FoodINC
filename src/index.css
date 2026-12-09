@@ -160,3 +160,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .plate p{margin:2px 0}
 .spread{display:grid;gap:4px}
 .tag{display:inline-block;font-size:11px;font-weight:600;color:var(--blue);border:1px solid var(--blue);border-radius:6px;padding:0 5px;margin-right:6px}
+.mealfoot{display:flex;justify-content:space-between;align-items:center}
+.mealfoot .addfood{width:auto}
+.savemeal{color:var(--muted);font-size:14px;padding:10px 0 4px}
+.checklist{list-style:none;margin:0;padding:0}
+.checklist li{border-bottom:1px solid var(--line)}
+label.check{display:flex;align-items:center;gap:12px;padding:10px 0;color:var(--ink);font-size:16px}
+label.check>span{display:grid}
+label.check small{color:var(--muted);font-size:13px}
+.foodlist button:disabled{cursor:default}
+.modes button{flex:0 0 auto}
