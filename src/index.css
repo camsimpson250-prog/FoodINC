@@ -170,3 +170,6 @@ label.check>span{display:grid}
 label.check small{color:var(--muted);font-size:13px}
 .foodlist button:disabled{cursor:default}
 .modes button{flex:0 0 auto}
+.ingr{flex:1;display:grid;gap:1px;text-align:left;padding:2px 0;border-radius:0}
+.ingr small{color:var(--muted);font-size:13px}
+.ideas .x{min-width:auto;color:var(--muted)}

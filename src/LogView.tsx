@@ -73,7 +73,7 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
         )
       })}
       {adding && (
-        <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} meals={meals} onDeleteMeal={onDeleteMeal}
+        <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} meals={meals} onDeleteMeal={onDeleteMeal} onSaveMeal={onSaveMeal}
           onAddMeal={(sm, mult) => sm.items.forEach((i, k) => onSave({ id: `${date}-${rid()}`, date, meal: adding, food: i.food, g: i.g * mult, amount: mult === 1 ? i.amount : `${mult} × ${i.amount}`, at: Date.now() + k }))} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
           onAdd={(food, g, amount, days) => {
             if (days <= 1) return onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g, amount, at: Date.now() })
