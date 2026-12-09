@@ -51,7 +51,7 @@ export function normalizeFdc(f: FdcFood): FoundFood {
       servings.push({ label: `${m.disseminationText} (${Math.round(m.gramWeight)} g)`, g: m.gramWeight })
   }
   for (const p of f.foodPortions ?? []) {
-    if (!p.gramWeight || servings.length >= 6) continue
+    if (!p.gramWeight || servings.length >= 10) continue
     const unit = p.measureUnit?.name && p.measureUnit.name !== 'undetermined' ? p.measureUnit.name : ''
     const text = p.portionDescription && !/not specified/i.test(p.portionDescription) ? p.portionDescription : [p.amount, unit, p.modifier].filter(Boolean).join(' ')
     if (text) servings.push({ label: `${text} (${Math.round(p.gramWeight)} g)`, g: p.gramWeight })
