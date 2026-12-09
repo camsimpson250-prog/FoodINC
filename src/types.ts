@@ -42,4 +42,8 @@ export type Meal = (typeof MEALS)[number]
 export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' }
 
 /** One logged food. Keeps a copy of the food so later edits to the food don't rewrite history. */
-export interface Entry { id: string; date: string; meal: Meal; food: Food; g: number; amount: string; at: number }
+export interface Entry {
+  id: string; date: string; meal: Meal; food: Food; g: number; amount: string; at: number
+  /** Set when one batch or weekly meal was split evenly across several days. */
+  spread?: { group: string; part: number; of: number }
+}

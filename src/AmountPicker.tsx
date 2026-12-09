@@ -3,11 +3,14 @@ import { foodDetails } from './foodapi'
 import { fmt, scale } from './nutrients'
 import type { Food } from './types'
 
-interface Props { food: Food; initialG?: number; submitLabel: string; onDone: (g: number, amount: string) => void; onCancel: () => void }
+interface Props { food: Food; initialG?: number; submitLabel: string; onDone: (g: number, amount: string, days: number) => void; onCancel: () => void; allowSpread?: boolean }
+
+const SPREAD = [1, 2, 3, 4, 5, 7]
 
 const OZ = 28.349523125
 
-export default function AmountPicker({ food: given, initialG, submitLabel, onDone, onCancel }: Props) {
+export default function AmountPicker({ food: given, initialG, submitLabel, onDone, onCancel, allowSpread }: Props) {
+  const [days, setDays] = useState(1)
   const [food, setFood] = useState(given)
   // USDA search results lack household portions; fetch them once and keep the rest of the picker as is.
   useEffect(() => {
@@ -21,7 +24,7 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
   const [qty, setQty] = useState(initialG != null ? String(+(initialG / opts[0].g).toFixed(opts[0].g === 1 ? 0 : 2)) : opts[0].g === 1 ? '100' : '1')
   const s = opts[sel]
   const g = (Number(qty) || 0) * s.g
-  const n = scale(food.per100, g)
+  const n = scale(food.per100, g / days)
   const unitLabel = s.label === 'grams' ? 'g' : s.label === 'oz' ? 'oz' : null
   const amount = unitLabel ? `${qty} ${unitLabel}` : `${qty} × ${s.label}`
 
@@ -42,16 +45,25 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
           {opts.map((o, i) => <option key={i} value={i}>{o.label}</option>)}
         </select>
       </div>
+      {allowSpread && (
+        <div className="spread">
+          <span className="lbl">Spread over</span>
+          <div className="chips">
+            {SPREAD.map((d) => <button key={d} className={`chip ${days === d ? 'sel' : ''}`} onClick={() => setDays(d)}>{d === 1 ? 'Just today' : d === 7 ? 'A week' : `${d} days`}</button>)}
+          </div>
+          {days > 1 && <p className="small muted">For batch cooking or a weekly meal: logs 1/{days} of this on each day, starting with this day. Numbers below are per day.</p>}
+        </div>
+      )}
       <div className="macros">
         <span><b>{fmt(n.kcal, 'kcal')}</b> kcal</span>
         <span><b>{fmt(n.protein, 'g')}</b> protein</span>
         <span><b>{fmt(n.carbs, 'g')}</b> carbs</span>
         <span><b>{fmt(n.fat, 'g')}</b> fat</span>
       </div>
-      {food.source !== 'custom' && <p className="small muted">{Math.round(g)} g · {food.source === 'usda' ? 'USDA FoodData Central' : 'Open Food Facts'}</p>}
+      {food.source !== 'custom' && <p className="small muted">{Math.round(g)} g{days > 1 ? ` total, ${Math.round(g / days)} g a day` : ''} · {food.source === 'usda' ? 'USDA FoodData Central' : 'Open Food Facts'}</p>}
       <div className="addrow">
         <button className="ghost" onClick={onCancel}>Back</button>
-        <button className="primary grow" disabled={!(g > 0)} onClick={() => onDone(g, amount)}>{submitLabel}</button>
+        <button className="primary grow" disabled={!(g > 0)} onClick={() => onDone(g, amount, days)}>{days > 1 ? `${submitLabel} for ${days} days` : submitLabel}</button>
       </div>
     </div>
   )

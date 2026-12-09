@@ -28,6 +28,8 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
   const [edit, setEdit] = useState<Entry | null>(null)
   const day = useMemo(() => entries.filter((e) => e.date === date).sort((a, b) => a.at - b.at), [entries, date])
   const total = sum(day.map((e) => scale(e.food.per100, e.g)))
+  // All days of a spread meal (or just this entry).
+  const group = (e: Entry) => (e.spread ? entries.filter((x) => x.spread?.group === e.spread!.group) : [e])
 
   return (
     <section>
@@ -53,7 +55,7 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
                   <li key={e.id}>
                     <button className="entry-open" onClick={() => setEdit(e)}>
                       <span className="fname">{e.food.name}</span>
-                      <small>{e.amount} · {fmt(n.protein, 'g')} P · {fmt(n.carbs, 'g')} C · {fmt(n.fat, 'g')} F</small>
+                      <small>{e.spread && <span className="tag">day {e.spread.part}/{e.spread.of}</span>}{e.amount} · {fmt(n.protein, 'g')} P · {fmt(n.carbs, 'g')} C · {fmt(n.fat, 'g')} F</small>
                     </button>
                     <span className="kcal">{fmt(n.kcal, 'kcal')}</span>
                   </li>
@@ -66,17 +68,29 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
       })}
       {adding && (
         <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
-          onAdd={(food, g, amount) => onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g, amount, at: Date.now() })} />
+          onAdd={(food, g, amount, days) => {
+            if (days <= 1) return onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g, amount, at: Date.now() })
+            const group = rid()
+            for (let i = 0; i < days; i++) {
+              const d = shiftDate(date, i)
+              onSave({ id: `${d}-${rid()}`, date: d, meal: adding, food, g: g / days, amount: `${amount} ÷ ${days}`, at: Date.now() + i, spread: { group, part: i + 1, of: days } })
+            }
+          }} />
       )}
       {edit && (
         <div className="sheet" role="dialog" aria-modal="true">
           <div className="sheethead"><h2>Edit entry</h2><button className="ghost x" onClick={() => setEdit(null)}>Close</button></div>
           <div className="sheetbody">
-            <AmountPicker food={edit.food} initialG={edit.g} submitLabel="Save" onCancel={() => setEdit(null)} onDone={(g, amount) => { onSave({ ...edit, g, amount }); setEdit(null) }} />
+            {edit.spread && <p className="small muted">Day {edit.spread.part} of {edit.spread.of} of a spread meal. Changes apply to all {edit.spread.of} days.</p>}
+            <AmountPicker food={edit.food} initialG={edit.g} submitLabel="Save" onCancel={() => setEdit(null)} onDone={(g, amount) => {
+              for (const e of group(edit)) onSave({ ...e, g, amount: edit.spread ? `${amount} per day` : amount })
+              setEdit(null)
+            }} />
             <div className="chips">
-              {MEALS.filter((m) => m !== edit.meal).map((m) => <button key={m} className="chip" onClick={() => { onSave({ ...edit, meal: m }); setEdit(null) }}>Move to {MEAL_LABEL[m]}</button>)}
+              {MEALS.filter((m) => m !== edit.meal).map((m) => <button key={m} className="chip" onClick={() => { for (const e of group(edit)) onSave({ ...e, meal: m }); setEdit(null) }}>Move to {MEAL_LABEL[m]}</button>)}
             </div>
-            <button className="ghost wide danger" onClick={() => { onDelete(edit.id); setEdit(null) }}>Remove from log</button>
+            {edit.spread && <button className="ghost wide" onClick={() => { onDelete(edit.id); setEdit(null) }}>Remove from this day only</button>}
+            <button className="ghost wide danger" onClick={() => { for (const e of group(edit)) onDelete(e.id); setEdit(null) }}>{edit.spread ? `Remove from all ${group(edit).length} days` : 'Remove from log'}</button>
           </div>
         </div>
       )}

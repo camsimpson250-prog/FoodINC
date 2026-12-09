@@ -9,7 +9,7 @@ import type { Suggestion } from './recommend'
 import { MEAL_LABEL } from './types'
 
 type Mode = 'search' | 'scan' | 'ideas' | 'recent' | 'mine' | 'create'
-interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[] }
+interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[] }
 
 function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) => void; onEdit?: (f: Food) => void }) {
   return (
@@ -82,7 +82,7 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
   }
 
   const body = () => {
-    if (picked) return <AmountPicker food={picked} submitLabel={`Add to ${MEAL_LABEL[meal].toLowerCase()}`} onCancel={() => setPicked(null)} onDone={(g, amount) => { onAdd(picked, g, amount); onClose() }} />
+    if (picked) return <AmountPicker food={picked} submitLabel={`Add to ${MEAL_LABEL[meal].toLowerCase()}`} allowSpread onCancel={() => setPicked(null)} onDone={(g, amount, days) => { onAdd(picked, g, amount, days); onClose() }} />
     if (mode === 'create' || editing) return (
       <>
         {msg && <p className="warn">{msg}</p>}
