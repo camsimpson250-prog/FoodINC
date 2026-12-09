@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Bar } from './Bars'
+import { coach } from './coach'
+import { TipCard } from './ProgressView'
 import { dailyTargets, latestWeight, showWeight, todayLocal, weightFrom, weightIn } from './logic'
 import { fmt, scale, sum } from './nutrients'
 import type { Entry, Profile, WeightLog } from './types'
 
-interface Props { profile: Profile; weights: WeightLog; entries: Entry[]; onWeight: (date: string, kg: number | null) => void; onLog: () => void }
+interface Props { profile: Profile; weights: WeightLog; entries: Entry[]; onWeight: (date: string, kg: number | null) => void; onLog: () => void; onProgress: () => void }
 
-export default function TodayView({ profile, weights, entries, onWeight, onLog }: Props) {
+export default function TodayView({ profile, weights, entries, onWeight, onLog, onProgress }: Props) {
   const today = todayLocal()
   const u = profile.units
   const t = dailyTargets(profile, weights)
@@ -17,10 +19,14 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog }
   const latest = latestWeight(weights)
   const date = new Date(today + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
   const ring = t ? Math.min(1, kcal / t.kcal) : 0
+  // Headline feedback: the most important warning, else the first tip.
+  const tips = coach(profile, weights, entries)
+  const top = tips.find((x) => x.tone === 'warn') ?? tips[0]
+  const goalLabel = profile.goal.type === 'maintain' ? 'maintenance' : profile.goal.type === 'lose' ? 'goal: lose' : 'goal: gain'
 
   return (
     <section>
-      <div className="dayhead"><div><p className="muted">{date}</p><h1>Today</h1></div><button className="primary" onClick={onLog}>+ Log food</button></div>
+      <div className="dayhead nowrap"><div><p className="muted">{date}</p><h1>Today</h1></div><button className="primary" onClick={onLog}>+ Log food</button></div>
       <div className="card hero cal">
         <svg viewBox="0 0 120 120" className="ring" aria-hidden="true">
           <circle cx="60" cy="60" r="50" className="ring-bg" />
@@ -29,9 +35,10 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog }
         <div>
           <p className="lbl">{Number.isFinite(left) ? (left >= 0 ? 'Calories left' : 'Calories over') : 'Calories'}</p>
           <p className="big">{Number.isFinite(left) ? Math.abs(Math.round(left)).toLocaleString() : fmt(kcal, 'kcal')}</p>
-          <p className="small muted">{fmt(kcal, 'kcal')} eaten of {t ? t.kcal.toLocaleString() : '—'} (maintenance)</p>
+          <p className="small muted">{fmt(kcal, 'kcal')} eaten of {t ? t.kcal.toLocaleString() : '—'} ({goalLabel})</p>
         </div>
       </div>
+      {top && <button className="tiplink" onClick={onProgress}><TipCard tip={top} /></button>}
       {t && (
         <div className="card">
           <h2>Macros</h2>

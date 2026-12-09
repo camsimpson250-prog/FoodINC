@@ -100,9 +100,9 @@ export function dailyReference(sex: Sex, age: number, kcal: number): Nutrients {
   }
 }
 
-/** Default macro split: protein 1.6 g/kg, fat 30% of calories, carbs the rest. */
-export function defaultMacros(kcal: number, kg: number): { protein: number; fat: number; carbs: number } {
-  const protein = Math.round(1.6 * kg)
+/** Default macro split: protein per kg (1.6 g default), fat 30% of calories, carbs the rest. */
+export function defaultMacros(kcal: number, kg: number, proteinPerKg = 1.6): { protein: number; fat: number; carbs: number } {
+  const protein = Math.round(proteinPerKg * kg)
   const fat = Math.round((0.3 * kcal) / 9)
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
   return { protein, fat, carbs }

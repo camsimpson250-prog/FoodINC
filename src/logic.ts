@@ -1,4 +1,4 @@
-import type { Activity, Profile, Sex, Units, WeightLog } from './types'
+import type { Activity, Goal, Profile, Sex, Units, WeightLog } from './types'
 import { dailyReference, defaultMacros, type Nutrients } from './nutrients'
 
 export const KG_PER_LB = 0.45359237
@@ -64,15 +64,45 @@ export const showHeight = (cm: number, u: Units) => {
 
 /* ---------- daily targets ---------- */
 
-export interface Targets { kcal: number; values: Nutrients }
+export interface Targets { kcal: number; maintenance: number; values: Nutrients }
 
-/** Today's targets. Calories = maintenance for now; goals adjust this in a later step. */
+/** Energy in 1 kg of body weight change (kcal), the usual rule of thumb. */
+export const KCAL_PER_KG = 7700
+
+/** Daily calorie change for a goal (negative when losing). */
+export const goalDelta = (g: Goal) => (g.type === 'maintain' ? 0 : (g.type === 'lose' ? -1 : 1) * Math.round((g.rateKg * KCAL_PER_KG) / 7 / 10) * 10)
+
+/** Rate choices offered, in kg/week. Losing faster than ~1% of body weight a week, or gaining faster than 0.5 kg, isn't offered. */
+export function rateOptions(type: Goal['type'], kg: number, u: Units): number[] {
+  if (type === 'maintain') return []
+  const steps = u === 'imperial' ? [0.25, 0.5, 0.75, 1, 1.5, 2].map(lbToKg) : [0.1, 0.25, 0.5, 0.75, 1]
+  const max = type === 'lose' ? Math.max(0.25, kg * 0.01) : 0.5
+  return steps.filter((r) => r <= max + 1e-6)
+}
+
+export const showRate = (kg: number, u: Units) => (u === 'imperial' ? `${+kgToLb(kg).toFixed(2)} lb` : `${+kg.toFixed(2)} kg`) + ' / week'
+
+/** Today's targets: maintenance (with any learned correction) plus the goal's daily change, then macros and micros. */
 export function dailyTargets(p: Profile, weights: WeightLog, date = todayLocal()): Targets | null {
   const w = latestWeight(weights, date) ?? latestWeight(weights, '9999-12-31')
   if (!w) return null
-  const kcal = maintenance(p, w.kg, date)
-  if (!Number.isFinite(kcal)) return null
-  return { kcal, values: { kcal, ...defaultMacros(kcal, w.kg), ...dailyReference(p.sex, ageOn(p.born, date), kcal) } }
+  const base = maintenance(p, w.kg, date)
+  if (!Number.isFinite(base)) return null
+  const g = p.goal
+  const maint = base + (g.adjustKcal ?? 0)
+  const kcal = Math.max(1000, maint + goalDelta(g))
+  // More protein while losing helps keep muscle.
+  const m = defaultMacros(kcal, w.kg, g.type === 'lose' ? 2 : 1.6)
+  const macros = { ...m, ...stripEmpty(g.macros) }
+  if (g.macros && (g.macros.protein != null || g.macros.fat != null) && g.macros.carbs == null)
+    macros.carbs = Math.max(0, Math.round((kcal - macros.protein * 4 - macros.fat * 9) / 4))
+  return { kcal, maintenance: maint, values: { kcal, ...macros, ...dailyReference(p.sex, ageOn(p.born, date), kcal), ...stripEmpty(g.micros) } }
+}
+
+function stripEmpty<T extends object>(o: T | undefined): Partial<T> {
+  const out: Partial<T> = {}
+  if (o) for (const [k, v] of Object.entries(o)) if (typeof v === 'number' && Number.isFinite(v)) (out as Record<string, number>)[k] = v
+  return out
 }
 
 export const rid = () => Math.random().toString(36).slice(2, 10)

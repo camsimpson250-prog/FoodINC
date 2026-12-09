@@ -84,9 +84,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .kcal{font-variant-numeric:tabular-nums;font-weight:600}
 .addfood{width:100%;text-align:left;padding:10px 0 4px;color:var(--accent);font-weight:600}
 /* sheet */
-.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto auto 1fr;max-width:760px;margin:0 auto}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;max-width:760px;margin:0 auto}
 .sheethead{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 8px}
-.sheetbody{overflow-y:auto;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 32px)}
+.sheetbody{flex:1;min-height:0;overflow-y:auto;padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 32px)}
 .modes{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 8px}
 .modes button{border:1px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap;font-size:15px;background:var(--card)}
 .modes button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -120,4 +120,31 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .bar.done .fill,.bar.ok .fill{background:var(--green)}
 .bar.over .fill{background:var(--red)}
 .bar.over .num{color:var(--red)}
-.dayhead:has(> .primary){flex-wrap:nowrap;align-items:center}
+.dayhead.nowrap{display:flex;justify-content:space-between;flex-wrap:nowrap;align-items:center}
+/* progress */
+.goalseg{display:grid;grid-template-columns:repeat(3,1fr)}
+.goalseg button{padding:12px 0;font-weight:600}
+.tip{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:12px;padding:12px 14px;margin:10px 0;text-align:left}
+.tip.good{border-left-color:var(--green)}
+.tip.warn{border-left-color:var(--yellow)}
+.tip b{display:block;font-size:16px;color:var(--ink)}
+.tip p{color:var(--muted);font-size:15px;margin:4px 0 0}
+.tip button{margin-top:10px;color:var(--ink)}
+.tiplink{display:block;width:100%;padding:0;text-align:left}
+.chart{width:100%;height:auto;display:block;margin:8px 0}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .tick{fill:var(--muted);font-size:10px;font-family:inherit}
+.chart .dot{fill:var(--muted);opacity:.55}
+.chart .trendline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+.chart .goalline{stroke:var(--green);stroke-width:1.5;stroke-dasharray:4 4}
+.wlog{list-style:none;margin:10px 0 0;padding:0}
+.wlog li{display:grid;grid-template-columns:1fr auto 2.4em;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.wlog .x{color:var(--muted);font-size:20px;padding:4px 0}
+.lifthead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.goal{border-left:5px solid var(--accent)}
+.sheetbody.pform{display:block}
+.sheetbody.pform>*+*{margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:15px;background:var(--card)}
+.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.modes{flex:0 0 auto}

@@ -13,9 +13,21 @@ export interface Profile {
   activity: Activity
   units: Units
   micros: NutrientKey[] // micronutrients this person wants on the dashboard
+  goal: Goal
 }
 
-export const emptyProfile = (): Profile => ({ onboarded: false, sex: 'male', born: '', heightCm: 0, activity: 'moderate', units: 'imperial', micros: DEFAULT_MICROS })
+export type GoalType = 'lose' | 'maintain' | 'gain'
+export interface Goal {
+  type: GoalType
+  rateKg: number // kg per week, positive number; ignored for maintain
+  targetKg?: number // optional goal weight
+  macros?: { protein?: number; carbs?: number; fat?: number } // grams/day overrides
+  micros?: Partial<Record<NutrientKey, number>> // daily target overrides
+  adjustKcal?: number // correction to the maintenance estimate, learned from weigh-ins
+}
+export const defaultGoal = (): Goal => ({ type: 'maintain', rateKg: 0 })
+
+export const emptyProfile = (): Profile => ({ onboarded: false, sex: 'male', born: '', heightCm: 0, activity: 'moderate', units: 'imperial', micros: DEFAULT_MICROS, goal: defaultGoal() })
 
 export type WeightLog = Record<string, number> // local date YYYY-MM-DD -> kg
 

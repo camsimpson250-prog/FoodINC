@@ -7,6 +7,7 @@ import ProfileForm from './ProfileForm'
 import TodayView from './TodayView'
 import SettingsView from './SettingsView'
 import LogView from './LogView'
+import ProgressView from './ProgressView'
 
 type Tab = 'today' | 'log' | 'progress' | 'setup'
 const TABS: [Tab, string][] = [['today', 'Today'], ['log', 'Log'], ['progress', 'Progress'], ['setup', 'Setup']]
@@ -69,9 +70,9 @@ export default function App() {
         <span className={`status ${online ? '' : 'off'}`}>{status}</span>
       </header>
       <main className="view">
-        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} />}
+        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} onProgress={() => setTab('progress')} />}
         {tab === 'log' && <LogView date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} />}
-        {tab === 'progress' && <section><h1>Progress</h1><div className="empty"><p className="muted">Goals, weight trend and feedback arrive in step 3.</p></div></section>}
+        {tab === 'progress' && <ProgressView profile={snap.profile} weights={snap.weights} entries={snap.entries} onGoal={(goal) => store?.saveProfile({ ...snap.profile, goal })} onWeight={(d, kg) => store?.saveWeight(d, kg)} />}
         {tab === 'setup' && <SettingsView profile={snap.profile} weights={snap.weights} user={user ?? null} cloud={cloud} onSave={saveProfile} onProfile={(p) => store?.saveProfile(p)} onSignOut={() => signOutUser()} />}
       </main>
       <nav className="tabs">
