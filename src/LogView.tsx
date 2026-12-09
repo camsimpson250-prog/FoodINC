@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import AddFood from './AddFood'
 import AmountPicker from './AmountPicker'
 import SaveMeal from './SaveMeal'
+import { recipeFood } from './meals'
 import { rid, shiftDate, todayLocal } from './logic'
 import { fmt, scale, sum } from './nutrients'
 import { MEAL_LABEL, MEALS, type Entry, type Food, type Meal, type SavedMeal } from './types'
@@ -74,7 +75,14 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
       })}
       {adding && (
         <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} meals={meals} onDeleteMeal={onDeleteMeal} onSaveMeal={onSaveMeal}
-          onAddMeal={(sm, mult) => sm.items.forEach((i, k) => onSave({ id: `${date}-${rid()}`, date, meal: adding, food: i.food, g: i.g * mult, amount: mult === 1 ? i.amount : `${mult} × ${i.amount}`, at: Date.now() + k }))} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
+          onAddMeal={(sm, mult, label) => {
+            // A recipe logs as one line (its own food); a saved meal logs each food.
+            if (sm.servings != null) {
+              const food = recipeFood(sm)
+              return onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g: food.servings[0].g * mult * (sm.servings ?? 1), amount: label, at: Date.now() })
+            }
+            sm.items.forEach((i, k) => onSave({ id: `${date}-${rid()}`, date, meal: adding, food: i.food, g: i.g * mult, amount: mult === 1 ? i.amount : `${label} · ${i.amount}`, at: Date.now() + k }))
+          }} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
           onAdd={(food, g, amount, days) => {
             if (days <= 1) return onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g, amount, at: Date.now() })
             const group = rid()

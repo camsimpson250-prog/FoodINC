@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import AmountPicker from './AmountPicker'
 import CustomFoodForm from './CustomFoodForm'
 import Scanner from './Scanner'
+import RecipeBuilder from './RecipeBuilder'
 import { lookupBarcode, searchFoods } from './foodapi'
 import { fmt } from './nutrients'
 import type { Entry, Food, Meal, SavedMeal } from './types'
@@ -10,7 +11,7 @@ import type { Suggestion } from './recommend'
 import { MEAL_LABEL } from './types'
 
 type Mode = 'search' | 'scan' | 'meals' | 'ideas' | 'recent' | 'mine' | 'create'
-interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[]; meals: SavedMeal[]; onAddMeal: (m: SavedMeal, mult: number) => void; onDeleteMeal: (id: string) => void; onSaveMeal: (m: SavedMeal) => void }
+interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[]; meals: SavedMeal[]; onAddMeal: (m: SavedMeal, mult: number, label: string) => void; onDeleteMeal: (id: string) => void; onSaveMeal: (m: SavedMeal) => void }
 
 function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) => void; onEdit?: (f: Food) => void }) {
   return (
@@ -32,8 +33,18 @@ function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) 
   )
 }
 
+/** Portion choices: servings for recipes, else half to double. */
+function portions(m: SavedMeal): [number, string][] {
+  const s = m.servings ?? 1
+  const opts: [number, string][] = [[0.5 / s, '½ serving'], [1 / s, '1 serving'], [1.5 / s, '1½ servings'], [2 / s, '2 servings'], [1, `All ${s} servings`]]
+  if (s > 1) return opts.filter(([x]) => x <= 1)
+  return [[0.5, 'Half'], [1, 'Full'], [1.5, '1.5×'], [2, '2×']]
+}
+
 export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose, ideas, meals, onAddMeal, onDeleteMeal, onSaveMeal }: Props) {
   const [editIdx, setEditIdx] = useState<number | null>(null)
+  const [createKind, setCreateKind] = useState<'food' | 'recipe'>('food')
+  const [editRecipe, setEditRecipe] = useState<SavedMeal | null>(null)
   const [openMeal, setOpenMeal] = useState<SavedMeal | null>(null)
   const [mult, setMult] = useState(1)
   const [mode, setMode] = useState<Mode>('search')
@@ -87,8 +98,17 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
 
   const body = () => {
     if (picked) return <AmountPicker food={picked} submitLabel={`Add to ${MEAL_LABEL[meal].toLowerCase()}`} allowSpread onCancel={() => setPicked(null)} onDone={(g, amount, days) => { onAdd(picked, g, amount, days); onClose() }} />
+    if (editRecipe || (mode === 'create' && createKind === 'recipe' && !editing)) return (
+      <>
+        {!editRecipe && <div className="seg goalseg two-seg"><button onClick={() => setCreateKind('food')}>Single food</button><button className="on">Recipe</button></div>}
+        <RecipeBuilder key={editRecipe?.id ?? 'new'} initial={editRecipe ?? undefined} localFoods={[...mine, ...recent]}
+          onCancel={() => { if (editRecipe) { setEditRecipe(null); setMode('meals') } else setCreateKind('food') }}
+          onSave={(m) => { onSaveMeal(m); setEditRecipe(null); setMode('meals'); setOpenMeal(m); setMult(1 / (m.servings ?? 1)) }} />
+      </>
+    )
     if (mode === 'create' || editing) return (
       <>
+        {!editing && <div className="seg goalseg two-seg"><button className="on">Single food</button><button onClick={() => setCreateKind('recipe')}>Recipe</button></div>}
         {msg && <p className="warn">{msg}</p>}
         <CustomFoodForm key={editing?.id ?? 'new'} initial={editing ?? undefined} onCancel={() => { setEditing(null); setMode(editing ? 'mine' : 'search') }} onSave={(f) => { onSaveFood(f); setEditing(null); setMode('mine'); setPicked(f) }} />
         {editing && <button className="ghost wide" onClick={() => { onDeleteFood(editing.id); setEditing(null); setMode('mine') }}>Delete this food</button>}
@@ -113,22 +133,23 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
               <li key={k}>
                 <button className="ingr" onClick={() => setEditIdx(k)}>
                   <span className="fname">{i.food.name}</span>
-                  <small>{mult === 1 ? i.amount : `${mult} × ${i.amount}`} · {fmt(scale(i.food.per100, i.g * mult).kcal, 'kcal')} kcal</small>
+                  <small>{i.amount} · {fmt(scale(i.food.per100, i.g).kcal, 'kcal')} kcal{openMeal.servings && openMeal.servings > 1 ? ' (whole recipe)' : ''}</small>
                 </button>
                 <button className="x" aria-label={`Remove ${i.food.name}`} disabled={openMeal.items.length === 1}
                   onClick={() => setOpenMeal({ ...openMeal, items: openMeal.items.filter((_, j) => j !== k) })}>×</button>
               </li>
             ))}</ul>
-            <div className="chips">{[0.5, 1, 1.5, 2].map((m) => <button key={m} className={`chip ${mult === m ? 'sel' : ''}`} onClick={() => setMult(m)}>{m === 0.5 ? 'Half' : m === 1 ? 'Full' : `${m}×`}</button>)}</div>
+            <div className="chips">{portions(openMeal).map(([m, l]) => <button key={l} className={`chip ${Math.abs(mult - m) < 1e-9 ? 'sel' : ''}`} onClick={() => setMult(m)}>{l}</button>)}</div>
             <div className="macros">
               <span><b>{fmt(n.kcal, 'kcal')}</b> kcal</span><span><b>{fmt(n.protein, 'g')}</b> protein</span><span><b>{fmt(n.carbs, 'g')}</b> carbs</span><span><b>{fmt(n.fat, 'g')}</b> fat</span>
             </div>
             <div className="addrow">
               <button className="ghost" onClick={() => setOpenMeal(null)}>Back</button>
-              <button className="primary grow" onClick={() => { onAddMeal(openMeal, mult); onClose() }}>Add to {MEAL_LABEL[meal].toLowerCase()}</button>
+              <button className="primary grow" onClick={() => { onAddMeal(openMeal, mult, portions(openMeal).find(([m]) => Math.abs(m - mult) < 1e-9)?.[1] ?? `${mult}×`); onClose() }}>Add to {MEAL_LABEL[meal].toLowerCase()}</button>
             </div>
             {changed && <button className="ghost wide" onClick={() => onSaveMeal({ ...openMeal, updated: Date.now() })}>Save these changes to the meal</button>}
             {changed && <p className="small muted">Without saving, changes only apply to this log.</p>}
+            {openMeal.servings != null && <button className="ghost wide" onClick={() => { setEditRecipe(openMeal); setOpenMeal(null) }}>Edit recipe</button>}
             <button className="ghost wide danger" onClick={() => { onDeleteMeal(openMeal.id); setOpenMeal(null) }}>Delete saved meal</button>
           </div>
         )
@@ -136,13 +157,13 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
       return meals.length ? (
         <ul className="foodlist">
           {[...meals].sort((a, b) => b.updated - a.updated).map((m) => (
-            <li key={m.id}><button onClick={() => { setOpenMeal(m); setMult(1); setEditIdx(null) }}>
+            <li key={m.id}><button onClick={() => { setOpenMeal(m); setMult(1 / (m.servings ?? 1)); setEditIdx(null) }}>
               <span className="fname">{m.name}</span>
-              <small>{m.items.length} item{m.items.length === 1 ? '' : 's'} · {fmt(sum(m.items.map((i) => scale(i.food.per100, i.g))).kcal, 'kcal')} kcal</small>
+              <small>{m.servings != null ? 'Recipe · ' : ''}{m.items.length} item{m.items.length === 1 ? '' : 's'} · {fmt((sum(m.items.map((i) => scale(i.food.per100, i.g))).kcal ?? 0) / (m.servings ?? 1), 'kcal')} kcal{m.servings && m.servings > 1 ? ' per serving' : ''}</small>
             </button></li>
           ))}
         </ul>
-      ) : <p className="muted">No saved meals yet. After you log a meal, tap "Save meal" under it to reuse it here.</p>
+      ) : <p className="muted">No saved meals yet. After you log a meal, tap "Save meal" under it, or build a recipe under Create.</p>
     }
     if (mode === 'ideas') return ideas.length ? (
       <ul className="foodlist">

@@ -173,3 +173,5 @@ label.check small{color:var(--muted);font-size:13px}
 .ingr{flex:1;display:grid;gap:1px;text-align:left;padding:2px 0;border-radius:0}
 .ingr small{color:var(--muted);font-size:13px}
 .ideas .x{min-width:auto;color:var(--muted)}
+.two-seg{grid-template-columns:1fr 1fr;margin-bottom:12px}
+.ideas .ingr{font-size:16px;min-width:0;padding:2px 0}

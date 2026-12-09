@@ -49,4 +49,4 @@ export interface Entry {
 }
 
 /** A saved group of foods that can be logged again in one tap. */
-export interface SavedMeal { id: string; name: string; items: { food: Food; g: number; amount: string }[]; updated: number }
+export interface SavedMeal { id: string; name: string; items: { food: Food; g: number; amount: string }[]; updated: number; servings?: number /* recipes: how many servings the whole thing makes */ }
