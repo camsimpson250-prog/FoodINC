@@ -1,0 +1,49 @@
+import { useState } from 'react'
+import { fmt, scale } from './nutrients'
+import type { Food } from './types'
+
+interface Props { food: Food; initialG?: number; submitLabel: string; onDone: (g: number, amount: string) => void; onCancel: () => void }
+
+const OZ = 28.349523125
+
+export default function AmountPicker({ food, initialG, submitLabel, onDone, onCancel }: Props) {
+  const opts = [...food.servings, ...(food.source === 'custom' ? [] : [{ label: 'grams', g: 1 }, { label: 'oz', g: OZ }])]
+  const [sel, setSel] = useState(0)
+  const [qty, setQty] = useState(initialG != null ? String(Math.round((initialG / opts[0].g) * 100) / 100) : '1')
+  const s = opts[sel]
+  const g = (Number(qty) || 0) * s.g
+  const n = scale(food.per100, g)
+  const unitLabel = s.label === 'grams' ? 'g' : s.label === 'oz' ? 'oz' : null
+  const amount = unitLabel ? `${qty} ${unitLabel}` : `${qty} × ${s.label}`
+
+  const pick = (i: number) => {
+    // Keep the same amount of food when switching units.
+    const ns = opts[i]
+    if (g > 0) setQty(String(+(g / ns.g).toFixed(ns.g === 1 ? 0 : 2)))
+    setSel(i)
+  }
+
+  return (
+    <div className="amount">
+      <h3>{food.name}</h3>
+      {food.brand && <p className="small muted">{food.brand}</p>}
+      <div className="addrow">
+        <input className="short" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus />
+        <select value={sel} onChange={(e) => pick(Number(e.target.value))}>
+          {opts.map((o, i) => <option key={i} value={i}>{o.label}</option>)}
+        </select>
+      </div>
+      <div className="macros">
+        <span><b>{fmt(n.kcal, 'kcal')}</b> kcal</span>
+        <span><b>{fmt(n.protein, 'g')}</b> protein</span>
+        <span><b>{fmt(n.carbs, 'g')}</b> carbs</span>
+        <span><b>{fmt(n.fat, 'g')}</b> fat</span>
+      </div>
+      {food.source !== 'custom' && <p className="small muted">{Math.round(g)} g · {food.source === 'usda' ? 'USDA FoodData Central' : 'Open Food Facts'}</p>}
+      <div className="addrow">
+        <button className="ghost" onClick={onCancel}>Back</button>
+        <button className="primary grow" disabled={!(g > 0)} onClick={() => onDone(g, amount)}>{submitLabel}</button>
+      </div>
+    </div>
+  )
+}

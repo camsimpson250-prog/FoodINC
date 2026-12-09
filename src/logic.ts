@@ -1,4 +1,5 @@
 import type { Activity, Profile, Sex, Units, WeightLog } from './types'
+import { dailyReference, defaultMacros, type Nutrients } from './nutrients'
 
 export const KG_PER_LB = 0.45359237
 export const CM_PER_IN = 2.54
@@ -59,4 +60,25 @@ export const showHeight = (cm: number, u: Units) => {
   if (u === 'metric') return `${Math.round(cm)} cm`
   const { ft, inch } = cmToFtIn(cm)
   return `${ft}′ ${inch}″`
+}
+
+/* ---------- daily targets ---------- */
+
+export interface Targets { kcal: number; values: Nutrients }
+
+/** Today's targets. Calories = maintenance for now; goals adjust this in a later step. */
+export function dailyTargets(p: Profile, weights: WeightLog, date = todayLocal()): Targets | null {
+  const w = latestWeight(weights, date) ?? latestWeight(weights, '9999-12-31')
+  if (!w) return null
+  const kcal = maintenance(p, w.kg, date)
+  if (!Number.isFinite(kcal)) return null
+  return { kcal, values: { kcal, ...defaultMacros(kcal, w.kg), ...dailyReference(p.sex, ageOn(p.born, date), kcal) } }
+}
+
+export const rid = () => Math.random().toString(36).slice(2, 10)
+
+export function shiftDate(date: string, days: number): string {
+  const d = new Date(date + 'T12:00')
+  d.setDate(d.getDate() + days)
+  return todayLocal(d)
 }

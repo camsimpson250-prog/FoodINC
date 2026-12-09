@@ -1,3 +1,6 @@
+import type { NutrientKey, Nutrients } from './nutrients'
+import { DEFAULT_MICROS } from './nutrients'
+
 export type Sex = 'male' | 'female'
 export type Units = 'imperial' | 'metric'
 export type Activity = 'sedentary' | 'light' | 'moderate' | 'very' | 'extra'
@@ -9,8 +12,22 @@ export interface Profile {
   heightCm: number
   activity: Activity
   units: Units
+  micros: NutrientKey[] // micronutrients this person wants on the dashboard
 }
 
-export const emptyProfile = (): Profile => ({ onboarded: false, sex: 'male', born: '', heightCm: 0, activity: 'moderate', units: 'imperial' })
+export const emptyProfile = (): Profile => ({ onboarded: false, sex: 'male', born: '', heightCm: 0, activity: 'moderate', units: 'imperial', micros: DEFAULT_MICROS })
 
 export type WeightLog = Record<string, number> // local date YYYY-MM-DD -> kg
+
+export interface Serving { label: string; g: number }
+export type FoodSource = 'usda' | 'off' | 'custom'
+
+/** A food as found or created. Nutrients are per 100 g (custom foods: per 100 "units" of their serving). */
+export interface Food { id: string; name: string; brand?: string; source: FoodSource; per100: Nutrients; servings: Serving[]; updated?: number }
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
+export type Meal = (typeof MEALS)[number]
+export const MEAL_LABEL: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' }
+
+/** One logged food. Keeps a copy of the food so later edits to the food don't rewrite history. */
+export interface Entry { id: string; date: string; meal: Meal; food: Food; g: number; amount: string; at: number }

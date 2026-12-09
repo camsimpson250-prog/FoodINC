@@ -59,7 +59,7 @@ export default function ProfileForm({ profile, weightKg, submitLabel, onSave }: 
           <button type="button" className={sex === 'female' ? 'on' : ''} onClick={() => setSex('female')}>Female</button>
         </div>
       </div>
-      <label>Birth date{age > 0 && <span className="hint"> · age {age}</span>}
+      <label><span>Birth date{age > 0 && <span className="hint"> · age {age}</span>}</span>
         <input type="date" value={born} max={todayLocal()} onChange={(e) => setBorn(e.target.value)} />
       </label>
       {units === 'imperial' ? (

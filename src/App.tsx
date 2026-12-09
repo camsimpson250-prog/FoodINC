@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
-import { cloudAvailable, cloudStore, localStore, signIn, signOutUser, watchUser, type Snapshot, type Store } from './store'
-import { emptyProfile, type Profile } from './types'
+import { cloudAvailable, cloudStore, emptySnapshot, localStore, signIn, signOutUser, watchUser, type Snapshot, type Store } from './store'
+import type { Profile } from './types'
 import { latestWeight, todayLocal } from './logic'
 import ProfileForm from './ProfileForm'
 import TodayView from './TodayView'
 import SettingsView from './SettingsView'
+import LogView from './LogView'
 
 type Tab = 'today' | 'log' | 'progress' | 'setup'
 const TABS: [Tab, string][] = [['today', 'Today'], ['log', 'Log'], ['progress', 'Progress'], ['setup', 'Setup']]
@@ -14,10 +15,11 @@ export default function App() {
   const cloud = cloudAvailable()
   const [user, setUser] = useState<User | null | undefined>(cloud ? undefined : null)
   const [store, setStore] = useState<Store | null>(cloud ? null : localStore())
-  const [snap, setSnap] = useState<Snapshot>({ profile: emptyProfile(), weights: {}, pending: false })
+  const [snap, setSnap] = useState<Snapshot>(emptySnapshot)
   const [loaded, setLoaded] = useState(false)
   const [tab, setTab] = useState<Tab>('today')
   const [online, setOnline] = useState(navigator.onLine)
+  const [logDate, setLogDate] = useState(todayLocal)
 
   useEffect(() => watchUser((u) => { setUser(u); setStore(u ? cloudStore(u.uid) : cloud ? null : localStore()) }), [cloud])
   useEffect(() => {
@@ -67,10 +69,10 @@ export default function App() {
         <span className={`status ${online ? '' : 'off'}`}>{status}</span>
       </header>
       <main className="view">
-        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} onWeight={(d, kg) => store?.saveWeight(d, kg)} />}
-        {tab === 'log' && <section><h1>Log</h1><div className="empty"><p className="muted">Food search, barcode scanning and custom foods arrive in the next step.</p></div></section>}
+        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} />}
+        {tab === 'log' && <LogView date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} />}
         {tab === 'progress' && <section><h1>Progress</h1><div className="empty"><p className="muted">Goals, weight trend and feedback arrive in step 3.</p></div></section>}
-        {tab === 'setup' && <SettingsView profile={snap.profile} weights={snap.weights} user={user ?? null} cloud={cloud} onSave={saveProfile} onSignOut={() => signOutUser()} />}
+        {tab === 'setup' && <SettingsView profile={snap.profile} weights={snap.weights} user={user ?? null} cloud={cloud} onSave={saveProfile} onProfile={(p) => store?.saveProfile(p)} onSignOut={() => signOutUser()} />}
       </main>
       <nav className="tabs">
         {TABS.map(([t, label]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}

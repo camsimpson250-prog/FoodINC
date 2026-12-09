@@ -1,10 +1,10 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth'
-import { collection, deleteDoc, doc, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, setDoc, type Firestore } from 'firebase/firestore'
+import { collection, deleteDoc, doc, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, setDoc, where, type Firestore } from 'firebase/firestore'
 import { firebaseConfig } from './firebase-config'
-import { emptyProfile, type Profile, type WeightLog } from './types'
+import { emptyProfile, type Entry, type Food, type Profile, type WeightLog } from './types'
 
-export interface Snapshot { profile: Profile; weights: WeightLog; pending: boolean }
+export interface Snapshot { profile: Profile; weights: WeightLog; entries: Entry[]; foods: Food[]; pending: boolean }
 export type Listener = (s: Snapshot) => void
 
 export interface Store {
@@ -12,32 +12,51 @@ export interface Store {
   subscribe(cb: Listener): () => void
   saveProfile(p: Profile): void
   saveWeight(date: string, kg: number | null): void
+  saveEntry(e: Entry): void
+  deleteEntry(id: string): void
+  saveFood(f: Food): void
+  deleteFood(id: string): void
 }
+
+export const emptySnapshot = (): Snapshot => ({ profile: emptyProfile(), weights: {}, entries: [], foods: [], pending: false })
+const fixProfile = (p?: Partial<Profile>): Profile => ({ ...emptyProfile(), ...p })
+// Firestore ids can't contain '/'.
+const docId = (id: string) => id.replace(/\//g, '_')
+
+/** How far back food entries are loaded (enough for weekly and monthly trends). */
+export const HISTORY_DAYS = 120
+const since = () => new Date(Date.now() - HISTORY_DAYS * 864e5).toISOString().slice(0, 10)
 
 /* ---------- local (no Firebase config) ---------- */
 const LKEY = 'foodinc-v1'
-function readLocal(): { profile: Profile; weights: WeightLog } {
+interface Local { profile: Profile; weights: WeightLog; entries: Record<string, Entry>; foods: Record<string, Food> }
+function readLocal(): Local {
   try {
     const v = JSON.parse(localStorage.getItem(LKEY) || '')
-    return { profile: { ...emptyProfile(), ...v.profile }, weights: v.weights ?? {} }
+    return { profile: fixProfile(v.profile), weights: v.weights ?? {}, entries: v.entries ?? {}, foods: v.foods ?? {} }
   } catch {
-    return { profile: emptyProfile(), weights: {} }
+    return { profile: emptyProfile(), weights: {}, entries: {}, foods: {} }
   }
 }
 
 export function localStore(): Store {
-  let state = readLocal()
+  let s = readLocal()
   const subs = new Set<Listener>()
-  const snap = () => ({ ...state, pending: false })
+  const snap = (): Snapshot => ({ profile: s.profile, weights: s.weights, entries: Object.values(s.entries), foods: Object.values(s.foods), pending: false })
   const emit = () => {
-    try { localStorage.setItem(LKEY, JSON.stringify(state)) } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(LKEY, JSON.stringify(s)) } catch { /* storage full or blocked */ }
     subs.forEach((cb) => cb(snap()))
   }
+  const without = <T,>(r: Record<string, T>, id: string) => { const c = { ...r }; delete c[id]; return c }
   return {
     mode: 'local',
     subscribe(cb) { subs.add(cb); cb(snap()); return () => subs.delete(cb) },
-    saveProfile(p) { state = { ...state, profile: p }; emit() },
-    saveWeight(date, kg) { const w = { ...state.weights }; if (kg == null) delete w[date]; else w[date] = kg; state = { ...state, weights: w }; emit() },
+    saveProfile(p) { s = { ...s, profile: p }; emit() },
+    saveWeight(date, kg) { s = { ...s, weights: kg == null ? without(s.weights, date) : { ...s.weights, [date]: kg } }; emit() },
+    saveEntry(e) { s = { ...s, entries: { ...s.entries, [e.id]: e } }; emit() },
+    deleteEntry(id) { s = { ...s, entries: without(s.entries, id) }; emit() },
+    saveFood(f) { s = { ...s, foods: { ...s.foods, [f.id]: f } }; emit() },
+    deleteFood(id) { s = { ...s, foods: without(s.foods, id) }; emit() },
   }
 }
 
@@ -82,27 +101,29 @@ export function cloudStore(uid: string): Store {
   const { db } = firebase()!
   const pdoc = doc(db, 'users', uid, 'meta', 'profile')
   const wcol = collection(db, 'users', uid, 'weights')
+  const ecol = collection(db, 'users', uid, 'entries')
+  const fcol = collection(db, 'users', uid, 'foods')
   const report = (e: unknown) => console.error('Save failed', e)
   return {
     mode: 'cloud',
     subscribe(cb) {
-      let profile = emptyProfile()
-      let weights: WeightLog = {}
-      let pending = false
-      const emit = () => cb({ profile, weights, pending })
-      const u1 = onSnapshot(pdoc, { includeMetadataChanges: true }, (s) => {
-        profile = { ...emptyProfile(), ...(s.data() as Partial<Profile> | undefined) }
-        pending = s.metadata.hasPendingWrites
-        emit()
-      }, report)
-      const u2 = onSnapshot(wcol, (s) => {
-        weights = Object.fromEntries(s.docs.map((d) => [d.id, (d.data() as { kg: number }).kg]))
-        emit()
-      }, report)
-      return () => { u1(); u2() }
+      const s = emptySnapshot()
+      const pend = { p: false, e: false }
+      const emit = () => cb({ ...s, pending: pend.p || pend.e })
+      const unsubs = [
+        onSnapshot(pdoc, { includeMetadataChanges: true }, (d) => { s.profile = fixProfile(d.data() as Partial<Profile> | undefined); pend.p = d.metadata.hasPendingWrites; emit() }, report),
+        onSnapshot(wcol, (q) => { s.weights = Object.fromEntries(q.docs.map((d) => [d.id, (d.data() as { kg: number }).kg])); emit() }, report),
+        onSnapshot(query(ecol, where('date', '>=', since())), { includeMetadataChanges: true }, (q) => { s.entries = q.docs.map((d) => d.data() as Entry); pend.e = q.metadata.hasPendingWrites; emit() }, report),
+        onSnapshot(fcol, (q) => { s.foods = q.docs.map((d) => d.data() as Food); emit() }, report),
+      ]
+      return () => unsubs.forEach((u) => u())
     },
     // Writes are not awaited: offline they queue on the device and sync later.
     saveProfile(p) { setDoc(pdoc, clean(p)).catch(report) },
     saveWeight(date, kg) { (kg == null ? deleteDoc(doc(wcol, date)) : setDoc(doc(wcol, date), { kg })).catch(report) },
+    saveEntry(e) { setDoc(doc(ecol, docId(e.id)), clean(e)).catch(report) },
+    deleteEntry(id) { deleteDoc(doc(ecol, docId(id))).catch(report) },
+    saveFood(f) { setDoc(doc(fcol, docId(f.id)), clean(f)).catch(report) },
+    deleteFood(id) { deleteDoc(doc(fcol, docId(id))).catch(report) },
   }
 }

@@ -1,5 +1,6 @@
 // Firebase web config. These values are public by design; access is protected by firestore.rules.
-export const firebaseConfig: Record<string, string> | null = {
+// VITE_LOCAL_ONLY=1 runs without sign-in (data stays in this browser), handy for local testing.
+export const firebaseConfig: Record<string, string> | null = import.meta.env.VITE_LOCAL_ONLY ? null : {
   apiKey: 'AIzaSyB_rH7ehINshyluNVamxLljzZpje5nxeJk',
   // Sign-in runs through this app's own domain (see vercel.json) so it works in iOS Safari and the installed app.
   authDomain: location.hostname.endsWith('vercel.app') ? location.host : 'foodinc-9b23b.firebaseapp.com',
