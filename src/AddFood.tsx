@@ -5,10 +5,11 @@ import Scanner from './Scanner'
 import { lookupBarcode, searchFoods } from './foodapi'
 import { fmt } from './nutrients'
 import type { Entry, Food, Meal } from './types'
+import type { Suggestion } from './recommend'
 import { MEAL_LABEL } from './types'
 
-type Mode = 'search' | 'scan' | 'recent' | 'mine' | 'create'
-interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void }
+type Mode = 'search' | 'scan' | 'ideas' | 'recent' | 'mine' | 'create'
+interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[] }
 
 function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) => void; onEdit?: (f: Food) => void }) {
   return (
@@ -30,7 +31,7 @@ function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) 
   )
 }
 
-export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose }: Props) {
+export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose, ideas }: Props) {
   const [mode, setMode] = useState<Mode>('search')
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Food[] | null>(null)
@@ -90,6 +91,16 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
       </>
     )
     if (mode === 'scan') return busy ? <p className="muted">Looking up…</p> : <Scanner onCode={scanned} />
+    if (mode === 'ideas') return ideas.length ? (
+      <ul className="foodlist">
+        {ideas.map((x) => (
+          <li key={x.food.id}><button onClick={() => setPicked(x.food)}>
+            <span className="fname">{x.food.name}</span>
+            <small>{x.label} · {fmt(x.n.kcal, 'kcal')} kcal · {x.why}</small>
+          </button></li>
+        ))}
+      </ul>
+    ) : <p className="muted">You've hit your targets for this day. Nice work.</p>
     if (mode === 'recent') return recent.length ? <FoodList foods={recent} onPick={setPicked} /> : <p className="muted">Foods you log will show up here.</p>
     if (mode === 'mine') return mine.length ? <FoodList foods={mine} onPick={setPicked} onEdit={setEditing} /> : <p className="muted">No custom foods yet. Use Create to add one.</p>
     return (
@@ -104,7 +115,7 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
     )
   }
 
-  const MODES: [Mode, string][] = [['search', 'Search'], ['scan', 'Scan'], ['recent', 'Recent'], ['mine', 'My foods'], ['create', 'Create']]
+  const MODES: [Mode, string][] = [['search', 'Search'], ['scan', 'Scan'], ['ideas', 'Ideas'], ['recent', 'Recent'], ['mine', 'My foods'], ['create', 'Create']]
   return (
     <div className="sheet" role="dialog" aria-modal="true">
       <div className="sheethead">

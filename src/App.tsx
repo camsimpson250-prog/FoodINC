@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { cloudAvailable, cloudStore, emptySnapshot, localStore, signIn, signOutUser, watchUser, type Snapshot, type Store } from './store'
-import type { Profile } from './types'
-import { latestWeight, todayLocal } from './logic'
+import type { Food, Profile } from './types'
+import { dailyTargets, latestWeight, rid, todayLocal } from './logic'
+import { mealIdea, suggest, type Need } from './recommend'
+import { scale, sum } from './nutrients'
+import LogViewDefault, { defaultMeal } from './LogView'
 import ProfileForm from './ProfileForm'
 import TodayView from './TodayView'
 import SettingsView from './SettingsView'
-import LogView from './LogView'
 import ProgressView from './ProgressView'
 
 type Tab = 'today' | 'log' | 'progress' | 'setup'
@@ -34,6 +36,26 @@ export default function App() {
     addEventListener('online', on); addEventListener('offline', off)
     return () => { removeEventListener('online', on); removeEventListener('offline', off) }
   }, [])
+
+  // Suggestions: today's remaining targets, using built-in foods plus this person's own recent foods.
+  const needFor = (date: string): Need | null => {
+    const t = dailyTargets(snap.profile, snap.weights, date)
+    if (!t) return null
+    const eaten = sum(snap.entries.filter((e) => e.date === date).map((e) => scale(e.food.per100, e.g)))
+    return { targets: t.values, eaten, micros: snap.profile.micros }
+  }
+  const recentFoods = useMemo(() => {
+    const m = new Map<string, Food>()
+    for (const e of [...snap.entries].sort((a, b) => b.at - a.at)) if (!m.has(e.food.id) && e.food.servings.length) m.set(e.food.id, e.food)
+    return [...m.values()].slice(0, 30)
+  }, [snap.entries])
+  const ideasFor = (date: string) => { const n = needFor(date); return n ? suggest(n, recentFoods, 6) : [] }
+  const todayNeed = needFor(todayLocal())
+  const addIdeas = (list: { food: Food; g: number; label: string }[]) => {
+    const date = todayLocal()
+    const meal = defaultMeal()
+    list.forEach((x, i) => store?.saveEntry({ id: `${date}-${rid()}`, date, meal, food: { id: x.food.id, name: x.food.name, brand: x.food.brand, source: x.food.source, per100: x.food.per100, servings: x.food.servings }, g: x.g, amount: `1 × ${x.label}`, at: Date.now() + i }))
+  }
 
   const saveProfile = (p: Profile, kg: number) => {
     store?.saveProfile(p)
@@ -70,10 +92,10 @@ export default function App() {
         <span className={`status ${online ? '' : 'off'}`}>{status}</span>
       </header>
       <main className="view">
-        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} onProgress={() => setTab('progress')} />}
-        {tab === 'log' && <LogView date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} />}
+        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} onProgress={() => setTab('progress')} ideas={todayNeed ? suggest(todayNeed, recentFoods, 4) : []} plate={todayNeed ? mealIdea(todayNeed) : null} onAdd={addIdeas} />}
+        {tab === 'log' && <LogViewDefault date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} ideasFor={ideasFor} />}
         {tab === 'progress' && <ProgressView profile={snap.profile} weights={snap.weights} entries={snap.entries} onGoal={(goal) => store?.saveProfile({ ...snap.profile, goal })} onWeight={(d, kg) => store?.saveWeight(d, kg)} />}
-        {tab === 'setup' && <SettingsView profile={snap.profile} weights={snap.weights} user={user ?? null} cloud={cloud} onSave={saveProfile} onProfile={(p) => store?.saveProfile(p)} onSignOut={() => signOutUser()} />}
+        {tab === 'setup' && <SettingsView profile={snap.profile} weights={snap.weights} user={user ?? null} cloud={cloud} onSave={saveProfile} onProfile={(p) => store?.saveProfile(p)} entries={snap.entries} foods={snap.foods} onSignOut={() => signOutUser()} />}
       </main>
       <nav className="tabs">
         {TABS.map(([t, label]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}

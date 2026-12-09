@@ -4,12 +4,14 @@ import AmountPicker from './AmountPicker'
 import { rid, shiftDate, todayLocal } from './logic'
 import { fmt, scale, sum } from './nutrients'
 import { MEAL_LABEL, MEALS, type Entry, type Food, type Meal } from './types'
+import type { Suggestion } from './recommend'
 
 interface Props {
   date: string; onDate: (d: string) => void
   entries: Entry[]; foods: Food[]
   onSave: (e: Entry) => void; onDelete: (id: string) => void
   onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void
+  ideasFor: (date: string) => Suggestion[]
 }
 
 export const dateLabel = (d: string) => {
@@ -21,7 +23,7 @@ export const dateLabel = (d: string) => {
 
 export const defaultMeal = (): Meal => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack' }
 
-export default function LogView({ date, onDate, entries, foods, onSave, onDelete, onSaveFood, onDeleteFood }: Props) {
+export default function LogView({ date, onDate, entries, foods, onSave, onDelete, onSaveFood, onDeleteFood, ideasFor }: Props) {
   const [adding, setAdding] = useState<Meal | null>(null)
   const [edit, setEdit] = useState<Entry | null>(null)
   const day = useMemo(() => entries.filter((e) => e.date === date).sort((a, b) => a.at - b.at), [entries, date])
@@ -63,7 +65,7 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
         )
       })}
       {adding && (
-        <AddFood meal={adding} entries={entries} foods={foods} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
+        <AddFood meal={adding} entries={entries} foods={foods} ideas={ideasFor(date)} onClose={() => setAdding(null)} onSaveFood={onSaveFood} onDeleteFood={onDeleteFood}
           onAdd={(food, g, amount) => onSave({ id: `${date}-${rid()}`, date, meal: adding, food, g, amount, at: Date.now() })} />
       )}
       {edit && (

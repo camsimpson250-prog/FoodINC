@@ -148,3 +148,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .chip{border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:15px;background:var(--card)}
 .chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .modes{flex:0 0 auto}
+/* ideas */
+.ideas{list-style:none;margin:8px 0 0;padding:0}
+.ideas li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}
+.ideas li>div{flex:1;display:grid;gap:1px}
+.ideas small{color:var(--muted);font-size:13px}
+.ideas .why{color:var(--green)}
+.ideas button{min-width:44px;font-size:20px;padding:6px 10px}
+.plate{display:flex;align-items:center;gap:10px;background:var(--field);border-radius:12px;padding:10px 12px;margin:10px 0;border-left:5px solid var(--green)}
+.plate>div{flex:1}
+.plate p{margin:2px 0}

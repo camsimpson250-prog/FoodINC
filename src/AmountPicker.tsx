@@ -16,7 +16,7 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
     foodDetails(given.id).then(([d]) => { if (live && d?.servings.length) { setFood({ ...given, servings: d.servings }); setSel(0); setQty('1') } }).catch(() => {})
     return () => { live = false }
   }, [given, initialG])
-  const opts = [...food.servings, ...(food.source === 'custom' ? [] : [{ label: 'grams', g: 1 }, { label: 'oz', g: OZ }])]
+  const opts = [...food.servings, ...(food.source === 'custom' && !food.id.startsWith('lib:') ? [] : [{ label: 'grams', g: 1 }, { label: 'oz', g: OZ }])]
   const [sel, setSel] = useState(0)
   const [qty, setQty] = useState(initialG != null ? String(+(initialG / opts[0].g).toFixed(opts[0].g === 1 ? 0 : 2)) : opts[0].g === 1 ? '100' : '1')
   const s = opts[sel]

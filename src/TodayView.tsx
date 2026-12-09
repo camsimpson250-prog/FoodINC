@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { Bar } from './Bars'
 import { coach } from './coach'
 import { TipCard } from './ProgressView'
+import type { Suggestion } from './recommend'
 import { dailyTargets, latestWeight, showWeight, todayLocal, weightFrom, weightIn } from './logic'
 import { fmt, scale, sum } from './nutrients'
 import type { Entry, Profile, WeightLog } from './types'
 
-interface Props { profile: Profile; weights: WeightLog; entries: Entry[]; onWeight: (date: string, kg: number | null) => void; onLog: () => void; onProgress: () => void }
+interface Props { profile: Profile; weights: WeightLog; entries: Entry[]; onWeight: (date: string, kg: number | null) => void; onLog: () => void; onProgress: () => void; ideas: Suggestion[]; plate: Suggestion[] | null; onAdd: (s: Suggestion[]) => void }
 
-export default function TodayView({ profile, weights, entries, onWeight, onLog, onProgress }: Props) {
+export default function TodayView({ profile, weights, entries, onWeight, onLog, onProgress, ideas, plate, onAdd }: Props) {
+  const [added, setAdded] = useState<string[]>([])
+  const add = (key: string, s: Suggestion[]) => { onAdd(s); setAdded([...added, key]) }
   const today = todayLocal()
   const u = profile.units
   const t = dailyTargets(profile, weights)
@@ -50,6 +53,34 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog, 
           <h2>Micronutrients</h2>
           {profile.micros.map((k) => <Bar key={k} k={k} eaten={eaten} target={t.values} />)}
           <p className="small muted">Pick which ones show here in Setup. Totals only count foods that list that nutrient.</p>
+        </div>
+      )}
+      {(ideas.length > 0 || plate) && (
+        <div className="card">
+          <h2>Ideas for the rest of today</h2>
+          <p className="small muted">Foods that best fill what you have left. Tap + to log a serving.</p>
+          {plate && (
+            <div className="plate">
+              <div>
+                <b>Plate idea</b>
+                <p>{plate.map((x) => x.food.name.replace(/,.*$/, '')).join(' + ')}</p>
+                <small className="muted">{Math.round(plate.reduce((a, x) => a + (x.n.kcal ?? 0), 0))} kcal · {Math.round(plate.reduce((a, x) => a + (x.n.protein ?? 0), 0))} g protein</small>
+              </div>
+              <button className="ghost" disabled={added.includes('plate')} onClick={() => add('plate', plate)}>{added.includes('plate') ? 'Added' : 'Add all'}</button>
+            </div>
+          )}
+          <ul className="ideas">
+            {ideas.map((x) => (
+              <li key={x.food.id}>
+                <div>
+                  <span className="fname">{x.food.name}</span>
+                  <small>{x.label} · {fmt(x.n.kcal, 'kcal')} kcal · {fmt(x.n.protein, 'g')} protein</small>
+                  <small className="why">{x.why}</small>
+                </div>
+                <button className="ghost" aria-label={`Add ${x.food.name}`} disabled={added.includes(x.food.id)} onClick={() => add(x.food.id, [x])}>{added.includes(x.food.id) ? '✓' : '+'}</button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <div className="card">

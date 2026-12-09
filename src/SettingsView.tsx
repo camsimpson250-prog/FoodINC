@@ -1,12 +1,26 @@
 import type { User } from 'firebase/auth'
 import ProfileForm from './ProfileForm'
 import { latestWeight, todayLocal } from './logic'
-import type { Profile, WeightLog } from './types'
+import { useState } from 'react'
+import type { Entry, Food, Profile, WeightLog } from './types'
+import { aiSummary, dailyCSV, download, entriesCSV, toJSON } from './exportdata'
 import { DEFAULT_MICROS, MICROS, NUTRIENTS, type NutrientKey } from './nutrients'
 
-interface Props { profile: Profile; weights: WeightLog; user: User | null; cloud: boolean; onSave: (p: Profile, kg: number) => void; onProfile: (p: Profile) => void; onSignOut: () => void }
+interface Props { profile: Profile; weights: WeightLog; user: User | null; cloud: boolean; onSave: (p: Profile, kg: number) => void; onProfile: (p: Profile) => void; onSignOut: () => void; entries: Entry[]; foods: Food[] }
 
-export default function SettingsView({ profile, weights, user, cloud, onSave, onProfile, onSignOut }: Props) {
+export default function SettingsView({ profile, weights, user, cloud, onSave, onProfile, onSignOut, entries, foods }: Props) {
+  const [copied, setCopied] = useState('')
+  const data = { profile, weights, entries, foods }
+  const stamp = todayLocal()
+  const copySummary = async () => {
+    const text = aiSummary(data)
+    try { await navigator.clipboard.writeText(text); setCopied('Copied. Paste it into ChatGPT, Claude or any AI chat.') }
+    catch { download(`foodinc-summary-${stamp}.md`, text, 'text/markdown'); setCopied('Saved as a file instead (copy was blocked).') }
+  }
+  const share = async () => {
+    const url = location.origin
+    try { if (navigator.share) await navigator.share({ title: 'FoodINC', text: 'Track calories, macros and micronutrients with me on FoodINC', url }); else { await navigator.clipboard.writeText(url); setCopied('Link copied.') } } catch { /* cancelled */ }
+  }
   const latest = latestWeight(weights)
   const groups = [...new Set(MICROS.map((k) => (NUTRIENTS[k] as { group: string }).group))]
   const toggle = (k: NutrientKey) => {
@@ -40,6 +54,23 @@ export default function SettingsView({ profile, weights, user, cloud, onSave, on
         </div>
       </div>
       <div className="card">
+        <h2>Your data</h2>
+        <p className="small muted">Get advice from the AI of your choice: copy a summary of your last 2 weeks (targets, daily totals, weight, most-eaten foods) and paste it into a chat.</p>
+        <button className="primary wide" onClick={copySummary}>Copy summary for AI</button>
+        {copied && <p className="small muted">{copied}</p>}
+        <div className="addrow">
+          <button className="ghost" onClick={() => download(`foodinc-daily-${stamp}.csv`, dailyCSV(data), 'text/csv')}>Daily totals (CSV)</button>
+          <button className="ghost" onClick={() => download(`foodinc-foods-${stamp}.csv`, entriesCSV(data), 'text/csv')}>Food log (CSV)</button>
+          <button className="ghost" onClick={() => download(`foodinc-backup-${stamp}.json`, toJSON(data), 'application/json')}>Everything (JSON)</button>
+        </div>
+        <p className="small muted">Exports include your last 120 days of food logs and all weigh-ins.</p>
+      </div>
+      <div className="card">
+        <h2>Invite friends</h2>
+        <p className="small muted">Send them the link. They sign in with Google and get their own private log. On iPhone, Share → Add to Home Screen installs it like an app.</p>
+        <button className="ghost" onClick={share}>Share FoodINC</button>
+      </div>
+      <div className="card">
         <h2>Account</h2>
         {cloud && user ? (
           <><p className="muted">Signed in as {user.email}</p><button className="ghost" onClick={onSignOut}>Sign out</button></>
@@ -47,7 +78,7 @@ export default function SettingsView({ profile, weights, user, cloud, onSave, on
           <p className="muted">Saved on this device only.</p>
         )}
       </div>
-      <p className="small muted">Today is {todayLocal()}. Estimates use the Mifflin-St Jeor equation. Not medical advice.</p>
+      <p className="small muted">Calorie estimates use the Mifflin-St Jeor equation. Daily targets follow US dietary reference intakes. Not medical advice.</p>
     </section>
   )
 }
