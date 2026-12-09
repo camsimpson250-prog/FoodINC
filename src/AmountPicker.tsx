@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { foodDetails } from './foodapi'
 import { fmt, scale } from './nutrients'
 import type { Food } from './types'
 
@@ -6,10 +7,18 @@ interface Props { food: Food; initialG?: number; submitLabel: string; onDone: (g
 
 const OZ = 28.349523125
 
-export default function AmountPicker({ food, initialG, submitLabel, onDone, onCancel }: Props) {
+export default function AmountPicker({ food: given, initialG, submitLabel, onDone, onCancel }: Props) {
+  const [food, setFood] = useState(given)
+  // USDA search results lack household portions; fetch them once and keep the rest of the picker as is.
+  useEffect(() => {
+    if (given.source !== 'usda' || given.servings.length || initialG != null) return
+    let live = true
+    foodDetails(given.id).then(([d]) => { if (live && d?.servings.length) { setFood({ ...given, servings: d.servings }); setSel(0); setQty('1') } }).catch(() => {})
+    return () => { live = false }
+  }, [given, initialG])
   const opts = [...food.servings, ...(food.source === 'custom' ? [] : [{ label: 'grams', g: 1 }, { label: 'oz', g: OZ }])]
   const [sel, setSel] = useState(0)
-  const [qty, setQty] = useState(initialG != null ? String(Math.round((initialG / opts[0].g) * 100) / 100) : '1')
+  const [qty, setQty] = useState(initialG != null ? String(+(initialG / opts[0].g).toFixed(opts[0].g === 1 ? 0 : 2)) : opts[0].g === 1 ? '100' : '1')
   const s = opts[sel]
   const g = (Number(qty) || 0) * s.g
   const n = scale(food.per100, g)

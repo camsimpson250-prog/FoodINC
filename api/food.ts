@@ -18,10 +18,11 @@ const FDC_ALT: Record<number, NutrientKey> = { 2047: 'kcal', 2048: 'kcal', 1063:
 
 interface FdcNutrient { nutrientId?: number; value?: number; unitName?: string; nutrient?: { id: number; unitName?: string }; amount?: number }
 interface FdcMeasure { disseminationText?: string; gramWeight?: number }
+interface FdcPortion { amount?: number; modifier?: string; portionDescription?: string; gramWeight?: number; measureUnit?: { name?: string } }
 interface FdcFood {
   fdcId: number; description: string; brandOwner?: string; brandName?: string; dataType?: string
   servingSize?: number; servingSizeUnit?: string; householdServingFullText?: string
-  foodNutrients?: FdcNutrient[]; foodMeasures?: FdcMeasure[]
+  foodNutrients?: FdcNutrient[]; foodMeasures?: FdcMeasure[]; foodPortions?: FdcPortion[]
 }
 
 const titleCase = (s: string) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(-])\S/g, (c) => c.toUpperCase()) : s)
@@ -48,6 +49,12 @@ export function normalizeFdc(f: FdcFood): FoundFood {
   for (const m of f.foodMeasures ?? []) {
     if (m.gramWeight && m.disseminationText && !/^quantity not specified$/i.test(m.disseminationText) && servings.length < 6)
       servings.push({ label: `${m.disseminationText} (${Math.round(m.gramWeight)} g)`, g: m.gramWeight })
+  }
+  for (const p of f.foodPortions ?? []) {
+    if (!p.gramWeight || servings.length >= 6) continue
+    const unit = p.measureUnit?.name && p.measureUnit.name !== 'undetermined' ? p.measureUnit.name : ''
+    const text = p.portionDescription && !/not specified/i.test(p.portionDescription) ? p.portionDescription : [p.amount, unit, p.modifier].filter(Boolean).join(' ')
+    if (text) servings.push({ label: `${text} (${Math.round(p.gramWeight)} g)`, g: p.gramWeight })
   }
   const brand = f.brandName || f.brandOwner
   return { id: `usda:${f.fdcId}`, name: titleCase(f.description), brand: brand ? titleCase(brand) : undefined, source: 'usda', per100, servings }
@@ -104,7 +111,14 @@ export async function GET(request: Request): Promise<Response> {
   const u = new URL(request.url)
   const q = (u.searchParams.get('q') ?? '').trim().slice(0, 100)
   const barcode = (u.searchParams.get('barcode') ?? '').replace(/\D/g, '').slice(0, 14)
+  const fdcId = (u.searchParams.get('id') ?? '').replace(/^usda:/, '').replace(/\D/g, '').slice(0, 12)
   try {
+    if (fdcId) {
+      // Full record, for household portions ("1 medium", "1 cup") that search results leave out.
+      const r = await fetch(`https://api.nal.usda.gov/fdc/v1/food/${fdcId}?api_key=${FDC_KEY()}`)
+      if (!r.ok) return json({ foods: [] }, 200, 3600)
+      return json({ foods: [normalizeFdc((await r.json()) as FdcFood)] }, 200, 604800)
+    }
     if (barcode.length >= 8) {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=code,product_name,product_name_en,brands,serving_size,serving_quantity,nutriments`, { headers: { 'user-agent': 'FoodINC/1.0 (personal nutrition tracker)' } })
       if (r.ok) {

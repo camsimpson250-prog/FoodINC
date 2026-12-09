@@ -61,3 +61,11 @@ test('targets', () => {
   assert.equal(f.fiber, 28)
   assert.equal(dailyReference('female', 55, 2000).iron, 8)
 })
+
+test('USDA full record portions become servings', () => {
+  const f = normalizeFdc({ fdcId: 9, description: 'Bananas, raw', foodPortions: [
+    { amount: 1, modifier: 'medium (7" to 7-7/8" long)', gramWeight: 118, measureUnit: { name: 'undetermined' } },
+    { amount: 1, portionDescription: '1 cup, sliced', gramWeight: 150, measureUnit: { name: 'cup' } },
+  ] })
+  assert.deepEqual(f.servings.map((s) => s.label), ['1 medium (7" to 7-7/8" long) (118 g)', '1 cup, sliced (150 g)'])
+})

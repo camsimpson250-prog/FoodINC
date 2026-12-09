@@ -9,3 +9,4 @@ async function get(params: string): Promise<Food[]> {
 
 export const searchFoods = (q: string) => get(`q=${encodeURIComponent(q)}`)
 export const lookupBarcode = (code: string) => get(`barcode=${encodeURIComponent(code)}`)
+export const foodDetails = (id: string) => get(`id=${encodeURIComponent(id)}`)
