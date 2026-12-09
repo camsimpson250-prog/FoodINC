@@ -112,3 +112,17 @@ export function shiftDate(date: string, days: number): string {
   d.setDate(d.getDate() + days)
   return todayLocal(d)
 }
+
+const VULGAR: Record<string, number> = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅕': 0.2, '⅛': 0.125, '⅙': 1 / 6, '⅐': 1 / 7 }
+
+/** Parse an amount like "2", "1.5", "1,5", "2/7", "1 1/2", "1½" or "½". NaN if it isn't one. */
+export function parseQty(input: string): number {
+  let s = input.trim().replace(',', '.')
+  let extra = 0
+  const v = s.slice(-1)
+  if (VULGAR[v] != null) { extra = VULGAR[v]; s = s.slice(0, -1).trim() }
+  if (s === '') return extra || NaN
+  const m = s.match(/^(?:(\d+(?:\.\d+)?)\s+)?(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/)
+  if (m) { const d = Number(m[3]); return d ? (m[1] ? Number(m[1]) : 0) + Number(m[2]) / d + extra : NaN }
+  return /^\d*\.?\d+$|^\d+\.$/.test(s) ? Number(s) + extra : NaN
+}

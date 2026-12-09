@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { foodDetails } from './foodapi'
+import { parseQty } from './logic'
 import { fmt, scale } from './nutrients'
 import type { Food } from './types'
 
@@ -23,7 +24,8 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
   const [sel, setSel] = useState(0)
   const [qty, setQty] = useState(initialG != null ? String(+(initialG / opts[0].g).toFixed(opts[0].g === 1 ? 0 : 2)) : opts[0].g === 1 ? '100' : '1')
   const s = opts[sel]
-  const g = (Number(qty) || 0) * s.g
+  const q = parseQty(qty)
+  const g = (Number.isFinite(q) ? q : 0) * s.g
   const n = scale(food.per100, g / days)
   const unitLabel = s.label === 'grams' ? 'g' : s.label === 'oz' ? 'oz' : null
   const amount = unitLabel ? `${qty} ${unitLabel}` : `${qty} × ${s.label}`
@@ -40,7 +42,7 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
       <h3>{food.name}</h3>
       {food.brand && <p className="small muted">{food.brand}</p>}
       <div className="addrow">
-        <input className="short" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus />
+        <input className="short" inputMode="text" autoComplete="off" placeholder="1, 1.5, 2/7" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus />
         <select value={sel} onChange={(e) => pick(Number(e.target.value))}>
           {opts.map((o, i) => <option key={i} value={i}>{o.label}</option>)}
         </select>

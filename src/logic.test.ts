@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ageOn, bmr, cmToFtIn, ftInToCm, latestWeight, lbToKg, maintenance } from './logic.ts'
+import { ageOn, bmr, cmToFtIn, ftInToCm, latestWeight, lbToKg, maintenance, parseQty } from './logic.ts'
 
 test('age counts birthdays', () => {
   assert.equal(ageOn('2000-12-09', '2026-12-08'), 25)
@@ -30,4 +30,18 @@ test('latest weight ignores future entries', () => {
   const log = { '2026-12-01': 80, '2026-12-05': 79.5, '2026-12-10': 79 }
   assert.deepEqual(latestWeight(log, '2026-12-08'), { date: '2026-12-05', kg: 79.5 })
   assert.equal(latestWeight({}, '2026-12-08'), null)
+})
+
+test('parses fractions and mixed numbers', () => {
+  assert.equal(parseQty('2'), 2)
+  assert.equal(parseQty('1.5'), 1.5)
+  assert.equal(parseQty('1,5'), 1.5)
+  assert.equal(parseQty('.5'), 0.5)
+  assert.equal(parseQty('2/7'), 2 / 7)
+  assert.equal(parseQty(' 1 1/2 '), 1.5)
+  assert.equal(parseQty('1½'), 1.5)
+  assert.equal(parseQty('¾'), 0.75)
+  assert.ok(Number.isNaN(parseQty('1/0')))
+  assert.ok(Number.isNaN(parseQty('abc')))
+  assert.ok(Number.isNaN(parseQty('')))
 })
