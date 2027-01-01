@@ -12,9 +12,12 @@ export function toJSON(d: ExportData): string {
 
 const csvCell = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
 
+/** Leaves out meals planned for days that haven't come yet. */
+const eaten = (entries: Entry[]) => { const t = todayLocal(); return entries.filter((e) => e.date <= t) }
+
 /** One row per day: weight and totals for every nutrient. */
 export function dailyCSV(d: ExportData): string {
-  const totals = dayTotals(d.entries)
+  const totals = dayTotals(eaten(d.entries))
   const dates = [...new Set([...totals.keys(), ...Object.keys(d.weights)])].sort()
   const wUnit = d.profile.units === 'imperial' ? 'lb' : 'kg'
   const head = ['date', `weight_${wUnit}`, ...KEYS.map((k) => `${k}_${NUTRIENTS[k].unit.replace('µ', 'u')}`)]
@@ -28,7 +31,7 @@ export function dailyCSV(d: ExportData): string {
 /** Every logged food, one row each. */
 export function entriesCSV(d: ExportData): string {
   const head = ['date', 'meal', 'food', 'brand', 'amount', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g']
-  const rows = [...d.entries].sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at).map((e) => {
+  const rows = eaten(d.entries).sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at).map((e) => {
     const f = (k: NutrientKey) => (e.food.per100[k] != null ? +((e.food.per100[k]! * e.g) / 100).toFixed(1) : '')
     return [e.date, e.meal, e.food.name, e.food.brand ?? '', e.amount, Math.round(e.g), f('kcal'), f('protein'), f('carbs'), f('fat')]
   })
@@ -71,7 +74,7 @@ export function aiSummary(d: ExportData, days = 14, today = todayLocal()): strin
   }
   // Most-logged foods give the AI a sense of what this person actually eats.
   const count = new Map<string, number>()
-  for (const e of d.entries) if (e.date >= shiftDate(today, -days)) count.set(e.food.name, (count.get(e.food.name) ?? 0) + 1)
+  for (const e of eaten(d.entries)) if (e.date >= shiftDate(today, -days)) count.set(e.food.name, (count.get(e.food.name) ?? 0) + 1)
   const top = [...count].sort((a, b) => b[1] - a[1]).slice(0, 15)
   if (top.length) lines.push('', '## Foods I eat most', ...top.map(([n, c]) => `- ${n} (${c}×)`))
   lines.push('', 'Note: totals only include nutrients that my logged foods list, so some vitamins and minerals may be under-counted.')

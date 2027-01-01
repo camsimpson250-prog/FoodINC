@@ -177,3 +177,17 @@ label.check small{color:var(--muted);font-size:13px}
 .ideas .ingr{font-size:16px;min-width:0;padding:2px 0}
 .torch{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:8px 14px;font-size:14px}
 .scanner{display:grid;gap:8px}
+/* batches, paste, repeat */
+textarea{font:inherit;font-size:16px;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;resize:vertical}
+textarea:focus{outline:2px solid var(--blue)}
+.addbatch{color:var(--accent);font-weight:600;padding:6px 0}
+.ideas .logone{font-size:16px;font-weight:600;background:var(--accent);color:var(--on-accent,#fff);padding:10px 14px;white-space:nowrap}
+.ideas .ingr{overflow-wrap:anywhere}
+.ingr .check-note{color:light-dark(#8a6500,var(--yellow))}
+.addrow.wt{flex-wrap:nowrap;margin:0}
+.addrow.wt select{flex:0 0 76px}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.weekdays .chip{padding:9px 0;font-size:14px}
+.mealacts{display:flex;gap:16px}
+.toast{position:fixed;z-index:10;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 66px);width:min(calc(100% - 24px),520px);display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;font-size:15px}
+.toast button{font-weight:700;text-decoration:underline}

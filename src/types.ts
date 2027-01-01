@@ -46,7 +46,22 @@ export interface Entry {
   id: string; date: string; meal: Meal; food: Food; g: number; amount: string; at: number
   /** Set when one batch or weekly meal was split evenly across several days. */
   spread?: { group: string; part: number; of: number }
+  /** Set when a meal was repeated onto other days; all its copies share the group. */
+  repeat?: string
+}
+
+/** Something cooked that's being eaten over several days. What's left is worked out from the log (see leftovers.ts). */
+export interface Batch {
+  id: string; name: string
+  total: Nutrients // nutrients in the whole batch
+  rawG: number // ingredient weight, used until the pot is weighed
+  cookedG?: number // weight of the whole cooked batch
+  servings: number
+  date: string // day it was cooked
+  recipe?: string // SavedMeal id it came from
+  done?: boolean // finished or thrown out
+  at: number
 }
 
 /** A saved group of foods that can be logged again in one tap. */
-export interface SavedMeal { id: string; name: string; items: { food: Food; g: number; amount: string }[]; updated: number; servings?: number /* recipes: how many servings the whole thing makes */ }
+export interface SavedMeal { id: string; name: string; items: { food: Food; g: number; amount: string; q?: string /* ingredient text this food was matched to, so the same pick is reused */ }[]; updated: number; servings?: number /* recipes: how many servings the whole thing makes */ }

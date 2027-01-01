@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { Bar } from './Bars'
 import { coach } from './coach'
 import { TipCard } from './ProgressView'
+import { servingsText, showServings } from './leftovers'
+import type { Shelf } from './AddFood'
 import type { Suggestion } from './recommend'
 import { dailyTargets, latestWeight, showWeight, todayLocal, weightFrom, weightIn } from './logic'
 import { fmt, scale, sum } from './nutrients'
 import type { Entry, Profile, WeightLog } from './types'
 
-interface Props { profile: Profile; weights: WeightLog; entries: Entry[]; onWeight: (date: string, kg: number | null) => void; onLog: () => void; onProgress: () => void; ideas: Suggestion[]; plate: Suggestion[] | null; onAdd: (s: Suggestion[]) => void }
+interface Props { profile: Profile; weights: WeightLog; entries: Entry[]; onWeight: (date: string, kg: number | null) => void; onLog: () => void; onProgress: () => void; ideas: Suggestion[]; plate: Suggestion[] | null; onAdd: (s: Suggestion[]) => void; shelf: Shelf; onLogBatch: (id: string) => void; onOpenBatch: (id: string) => void; onCook: () => void }
 
-export default function TodayView({ profile, weights, entries, onWeight, onLog, onProgress, ideas, plate, onAdd }: Props) {
+export default function TodayView({ profile, weights, entries, onWeight, onLog, onProgress, ideas, plate, onAdd, shelf, onLogBatch, onOpenBatch, onCook }: Props) {
   const [added, setAdded] = useState<string[]>([])
   const add = (key: string, s: Suggestion[]) => { onAdd(s); setAdded([...added, key]) }
   const today = todayLocal()
@@ -40,6 +42,22 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog, 
           <p className="big">{Number.isFinite(left) ? Math.abs(Math.round(left)).toLocaleString() : fmt(kcal, 'kcal')}</p>
           <p className="small muted">{fmt(kcal, 'kcal')} eaten of {t ? t.kcal.toLocaleString() : '—'} ({goalLabel})</p>
         </div>
+      </div>
+      <div className="card">
+        <div className="mealhead"><h2>Leftovers</h2><button className="addbatch" onClick={onCook}>+ Cook a batch</button></div>
+        {shelf.length ? (
+          <ul className="ideas">
+            {shelf.map(({ batch, left }) => (
+              <li key={batch.id}>
+                <button className="ingr" onClick={() => onOpenBatch(batch.id)}>
+                  <span className="fname">{batch.name}</span>
+                  <small>{showServings(left)} left · {fmt((batch.total.kcal ?? 0) / batch.servings, 'kcal')} kcal · {fmt((batch.total.protein ?? 0) / batch.servings, 'g')} protein each{batch.date !== today && ` · cooked ${new Date(batch.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })}`}</small>
+                </button>
+                <button className="logone" aria-label={`Log ${servingsText(Math.min(1, left))} of ${batch.name}`} onClick={() => onLogBatch(batch.id)}>Log {showServings(Math.min(1, left))}</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="small muted">Cooking for a few days? Paste the recipe once, then log each serving from here in one tap.</p>}
       </div>
       {top && <button className="tiplink" onClick={onProgress}><TipCard tip={top} /></button>}
       {t && (
