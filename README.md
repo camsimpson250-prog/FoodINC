@@ -6,6 +6,9 @@ Track calories, macros and micronutrients against your goals. Installable PWA, p
 
 - Onboarding estimates maintenance calories (Mifflin-St Jeor × activity), imperial/metric toggle
 - Food logging by meal: USDA search, camera barcode scan (Open Food Facts, then USDA), recents, custom foods
+- Leftovers shelf: cook a batch once, then log each serving from Today in one tap. What's left is worked out from the log (`src/leftovers.ts`); weigh the pot to log uneven portions by weight
+- Paste or dictate an ingredient list: rule-based parsing and USDA matching, with every guess shown for checking (`src/ingredients.ts`)
+- Repeat a meal on chosen weekdays, or copy the last time you had it (`src/repeat.ts`)
 - Today dashboard: calories left, macros, and the micronutrients each person chooses to track
 - Goals: lose / maintain / gain at realistic paces, goal weight, macro and micro target overrides
 - Progress: smoothed weight trend, weekly rate, rule-based feedback (pace, intake, protein, micros, consistency) that can learn a corrected maintenance from weigh-ins

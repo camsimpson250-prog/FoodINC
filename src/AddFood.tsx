@@ -5,13 +5,15 @@ import Scanner from './Scanner'
 import RecipeBuilder from './RecipeBuilder'
 import { lookupBarcode, searchFoods } from './foodapi'
 import { fmt } from './nutrients'
-import type { Entry, Food, Meal, SavedMeal } from './types'
+import { batchFood, isBatchFood, servingsText, showServings } from './leftovers'
+import type { Batch, Entry, Food, Meal, SavedMeal } from './types'
 import { scale, sum } from './nutrients'
 import type { Suggestion } from './recommend'
 import { MEAL_LABEL } from './types'
 
 type Mode = 'search' | 'scan' | 'meals' | 'ideas' | 'recent' | 'mine' | 'create'
-interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[]; meals: SavedMeal[]; onAddMeal: (m: SavedMeal, mult: number, label: string) => void; onDeleteMeal: (id: string) => void; onSaveMeal: (m: SavedMeal) => void }
+interface Props { meal: Meal; entries: Entry[]; foods: Food[]; onAdd: (food: Food, g: number, amount: string, days: number) => void; onSaveFood: (f: Food) => void; onDeleteFood: (id: string) => void; onClose: () => void; ideas: Suggestion[]; meals: SavedMeal[]; onAddMeal: (m: SavedMeal, mult: number, label: string) => void; onDeleteMeal: (id: string) => void; onSaveMeal: (m: SavedMeal) => void; shelf: Shelf; onOpenBatch: (id: string) => void; onCook: (m: SavedMeal) => void }
+export type Shelf = { batch: Batch; left: number }[]
 
 function FoodList({ foods, onPick, onEdit }: { foods: Food[]; onPick: (f: Food) => void; onEdit?: (f: Food) => void }) {
   return (
@@ -41,7 +43,7 @@ function portions(m: SavedMeal): [number, string][] {
   return [[0.5, 'Half'], [1, 'Full'], [1.5, '1.5×'], [2, '2×']]
 }
 
-export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose, ideas, meals, onAddMeal, onDeleteMeal, onSaveMeal }: Props) {
+export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDeleteFood, onClose, ideas, meals, onAddMeal, onDeleteMeal, onSaveMeal, shelf, onOpenBatch, onCook }: Props) {
   const [editIdx, setEditIdx] = useState<number | null>(null)
   const [createKind, setCreateKind] = useState<'food' | 'recipe'>('food')
   const [editRecipe, setEditRecipe] = useState<SavedMeal | null>(null)
@@ -59,7 +61,7 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
   const recent = useMemo(() => {
     const seen = new Set<string>()
     const out: Food[] = []
-    for (const e of [...entries].sort((a, b) => b.at - a.at)) if (!seen.has(e.food.id)) { seen.add(e.food.id); out.push(e.food) }
+    for (const e of [...entries].sort((a, b) => b.at - a.at)) if (!seen.has(e.food.id) && !isBatchFood(e.food)) { seen.add(e.food.id); out.push(e.food) }
     return out.slice(0, 40)
   }, [entries])
   const mine = useMemo(() => [...foods].sort((a, b) => a.name.localeCompare(b.name)), [foods])
@@ -83,8 +85,8 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
     const t = q.trim().toLowerCase()
     if (t.length < 2) return []
     const seen = new Set<string>()
-    return [...mine, ...recent].filter((f) => !seen.has(f.id) && seen.add(f.id) && `${f.name} ${f.brand ?? ''}`.toLowerCase().includes(t)).slice(0, 5)
-  }, [q, mine, recent])
+    return [...shelf.map((x) => batchFood(x.batch)), ...mine, ...recent].filter((f) => !seen.has(f.id) && seen.add(f.id) && `${f.name} ${f.brand ?? ''}`.toLowerCase().includes(t)).slice(0, 5)
+  }, [q, mine, recent, shelf])
 
   const scanned = async (code: string) => {
     setBusy(true); setMsg('')
@@ -101,7 +103,7 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
     if (editRecipe || (mode === 'create' && createKind === 'recipe' && !editing)) return (
       <>
         {!editRecipe && <div className="seg goalseg two-seg"><button onClick={() => setCreateKind('food')}>Single food</button><button className="on">Recipe</button></div>}
-        <RecipeBuilder key={editRecipe?.id ?? 'new'} initial={editRecipe ?? undefined} localFoods={[...mine, ...recent]}
+        <RecipeBuilder key={editRecipe?.id ?? 'new'} initial={editRecipe ?? undefined} localFoods={[...mine, ...recent]} meals={meals}
           onCancel={() => { if (editRecipe) { setEditRecipe(null); setMode('meals') } else setCreateKind('food') }}
           onSave={(m) => { onSaveMeal(m); setEditRecipe(null); setMode('meals'); setOpenMeal(m); setMult(1 / (m.servings ?? 1)) }} />
       </>
@@ -149,12 +151,18 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
             </div>
             {changed && <button className="ghost wide" onClick={() => onSaveMeal({ ...openMeal, updated: Date.now() })}>Save these changes to the meal</button>}
             {changed && <p className="small muted">Without saving, changes only apply to this log.</p>}
+            {openMeal.servings != null && openMeal.servings > 1 && <button className="ghost wide" onClick={() => onCook(openMeal)}>Just cooked it? Keep {servingsText(openMeal.servings)} as leftovers</button>}
             {openMeal.servings != null && <button className="ghost wide" onClick={() => { setEditRecipe(openMeal); setOpenMeal(null) }}>Edit recipe</button>}
             <button className="ghost wide danger" onClick={() => { onDeleteMeal(openMeal.id); setOpenMeal(null) }}>Delete saved meal</button>
           </div>
         )
       }
-      return meals.length ? (
+      return meals.length || shelf.length ? (<>
+        {shelf.length > 0 && <>
+          <p className="sub small muted">Leftovers</p>
+          <ul className="foodlist">{shelf.map(({ batch, left }) => <li key={batch.id}><button onClick={() => onOpenBatch(batch.id)}><span className="fname">{batch.name}</span><small>{showServings(left)} left · {fmt((batch.total.kcal ?? 0) / batch.servings, 'kcal')} kcal per serving</small></button></li>)}</ul>
+          {meals.length > 0 && <p className="sub small muted">Saved</p>}
+        </>}
         <ul className="foodlist">
           {[...meals].sort((a, b) => b.updated - a.updated).map((m) => (
             <li key={m.id}><button onClick={() => { setOpenMeal(m); setMult(1 / (m.servings ?? 1)); setEditIdx(null) }}>
@@ -163,7 +171,7 @@ export default function AddFood({ meal, entries, foods, onAdd, onSaveFood, onDel
             </button></li>
           ))}
         </ul>
-      ) : <p className="muted">No saved meals yet. After you log a meal, tap "Save meal" under it, or build a recipe under Create.</p>
+      </>) : <p className="muted">No saved meals yet. After you log a meal, tap "Save meal" under it, or build a recipe under Create.</p>
     }
     if (mode === 'ideas') return ideas.length ? (
       <ul className="foodlist">

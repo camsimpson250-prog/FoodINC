@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { cloudAvailable, cloudStore, emptySnapshot, localStore, signIn, signOutUser, watchUser, type Snapshot, type Store } from './store'
-import type { Food, Profile } from './types'
+import { MEAL_LABEL, type Batch, type Food, type Meal, type Profile } from './types'
 import { dailyTargets, latestWeight, rid, todayLocal } from './logic'
 import { mealIdea, suggest, type Need } from './recommend'
 import { scale, sum } from './nutrients'
+import { activeBatches, batchEntry, isBatchFood, newBatch, servingsText } from './leftovers'
+import BatchSheet, { CookSheet } from './BatchSheet'
 import LogViewDefault, { defaultMeal } from './LogView'
 import ProfileForm from './ProfileForm'
 import TodayView from './TodayView'
@@ -23,6 +25,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [online, setOnline] = useState(navigator.onLine)
   const [logDate, setLogDate] = useState(todayLocal)
+  const [cooking, setCooking] = useState(false)
+  const [open, setOpen] = useState<{ id: string; date: string; meal: Meal } | null>(null)
+  const [toast, setToast] = useState<{ text: string; undo: () => void } | null>(null)
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 7000); return () => clearTimeout(t) }, [toast])
 
   useEffect(() => watchUser((u) => { setUser(u); setStore(u ? cloudStore(u.uid) : cloud ? null : localStore()) }), [cloud])
   useEffect(() => {
@@ -46,7 +52,7 @@ export default function App() {
   }
   const recentFoods = useMemo(() => {
     const m = new Map<string, Food>()
-    for (const e of [...snap.entries].sort((a, b) => b.at - a.at)) if (!m.has(e.food.id) && e.food.servings.length) m.set(e.food.id, e.food)
+    for (const e of [...snap.entries].sort((a, b) => b.at - a.at)) if (!m.has(e.food.id) && !isBatchFood(e.food) && e.food.servings.length) m.set(e.food.id, e.food)
     return [...m.values()].slice(0, 30)
   }, [snap.entries])
   const ideasFor = (date: string) => { const n = needFor(date); return n ? suggest(n, recentFoods, 6) : [] }
@@ -56,6 +62,19 @@ export default function App() {
     const meal = defaultMeal()
     list.forEach((x, i) => store?.saveEntry({ id: `${date}-${rid()}`, date, meal, food: { id: x.food.id, name: x.food.name, brand: x.food.brand, source: x.food.source, per100: x.food.per100, servings: x.food.servings }, g: x.g, amount: `1 × ${x.label}`, at: Date.now() + i }))
   }
+
+  const shelf = useMemo(() => activeBatches(snap.batches, snap.entries), [snap.batches, snap.entries])
+  const notify = (text: string, undo: () => void) => setToast({ text, undo })
+  const cook = (b: Batch, date = todayLocal(), meal = defaultMeal()) => { store?.saveBatch(b); setCooking(false); setOpen({ id: b.id, date, meal }) }
+  const logBatch = (id: string) => {
+    const x = shelf.find((s) => s.batch.id === id)
+    if (!x) return
+    const date = todayLocal(), meal = defaultMeal(), n = Math.min(1, x.left)
+    const e = batchEntry(x.batch, n, date, meal, `${date}-${rid()}`)
+    store?.saveEntry(e)
+    notify(`Logged ${servingsText(n)} of ${x.batch.name} to ${MEAL_LABEL[meal].toLowerCase()}.`, () => store?.deleteEntry(e.id))
+  }
+  const opened = open && shelf.find((s) => s.batch.id === open.id)
 
   const saveProfile = (p: Profile, kg: number) => {
     store?.saveProfile(p)
@@ -92,11 +111,21 @@ export default function App() {
         <span className={`status ${online ? '' : 'off'}`}>{status}</span>
       </header>
       <main className="view">
-        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} onProgress={() => setTab('progress')} ideas={todayNeed ? suggest(todayNeed, recentFoods, 4) : []} plate={todayNeed ? mealIdea(todayNeed) : null} onAdd={addIdeas} />}
-        {tab === 'log' && <LogViewDefault date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} ideasFor={ideasFor} meals={snap.meals} onSaveMeal={(m) => store?.saveMeal(m)} onDeleteMeal={(id) => store?.deleteMeal(id)} />}
+        {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} onProgress={() => setTab('progress')} ideas={todayNeed ? suggest(todayNeed, recentFoods, 4) : []} plate={todayNeed ? mealIdea(todayNeed) : null} onAdd={addIdeas}
+          shelf={shelf} onLogBatch={logBatch} onOpenBatch={(id) => setOpen({ id, date: todayLocal(), meal: defaultMeal() })} onCook={() => setCooking(true)} />}
+        {tab === 'log' && <LogViewDefault date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} ideasFor={ideasFor} meals={snap.meals} onSaveMeal={(m) => store?.saveMeal(m)} onDeleteMeal={(id) => store?.deleteMeal(id)}
+          batches={snap.batches} shelf={shelf} notify={notify} onOpenBatch={(id, date, meal) => setOpen({ id, date, meal })} onCook={(m, date, meal) => cook(newBatch(m, m.servings ?? 1, date, rid()), date, meal)} />}
         {tab === 'progress' && <ProgressView profile={snap.profile} weights={snap.weights} entries={snap.entries} onGoal={(goal) => store?.saveProfile({ ...snap.profile, goal })} onWeight={(d, kg) => store?.saveWeight(d, kg)} />}
         {tab === 'setup' && <SettingsView profile={snap.profile} weights={snap.weights} user={user ?? null} cloud={cloud} onSave={saveProfile} onProfile={(p) => store?.saveProfile(p)} entries={snap.entries} foods={snap.foods} onSignOut={() => signOutUser()} />}
       </main>
+      {cooking && <CookSheet meals={snap.meals} localFoods={[...snap.foods, ...recentFoods]} onSaveMeal={(m) => store?.saveMeal(m)} onCook={(b) => cook(b)} onClose={() => setCooking(false)} />}
+      {open && opened && (
+        <BatchSheet key={open.id} batch={opened.batch} left={opened.left} entries={snap.entries} date={open.date} meal={open.meal} units={snap.profile.units} onClose={() => setOpen(null)}
+          onLog={(e) => { store?.saveEntry(e); notify(`Logged ${opened.batch.name} to ${MEAL_LABEL[e.meal].toLowerCase()}.`, () => store?.deleteEntry(e.id)) }}
+          onSave={(b) => store?.saveBatch(b)}
+          onDone={() => { const b = opened.batch; store?.saveBatch({ ...b, done: true }); setOpen(null); notify(`${b.name} is off the shelf.`, () => store?.saveBatch(b)) }} />
+      )}
+      {toast && <div className="toast" role="status"><span>{toast.text}</span><button onClick={() => { toast.undo(); setToast(null) }}>Undo</button></div>}
       <nav className="tabs">
         {TABS.map(([t, label]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}
       </nav>

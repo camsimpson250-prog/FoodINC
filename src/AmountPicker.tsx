@@ -4,13 +4,13 @@ import { parseQty } from './logic'
 import { fmt, scale } from './nutrients'
 import type { Food } from './types'
 
-interface Props { food: Food; initialG?: number; submitLabel: string; onDone: (g: number, amount: string, days: number) => void; onCancel: () => void; allowSpread?: boolean }
+interface Props { food: Food; initialG?: number; submitLabel: string; onDone: (g: number, amount: string, days: number) => void; onCancel: () => void; allowSpread?: boolean; hint?: string; onSwap?: () => void }
 
 const SPREAD = [1, 2, 3, 4, 5, 7]
 
 const OZ = 28.349523125
 
-export default function AmountPicker({ food: given, initialG, submitLabel, onDone, onCancel, allowSpread }: Props) {
+export default function AmountPicker({ food: given, initialG, submitLabel, onDone, onCancel, allowSpread, hint, onSwap }: Props) {
   const [days, setDays] = useState(1)
   const [food, setFood] = useState(given)
   // USDA search results lack household portions; fetch them once and keep the rest of the picker as is.
@@ -40,6 +40,7 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
   return (
     <div className="amount">
       <h3>{food.name}</h3>
+      {hint && <p className="small muted">{hint}</p>}
       {food.brand && <p className="small muted">{food.brand}</p>}
       <div className="addrow">
         <input className="short" inputMode="text" autoComplete="off" placeholder="1, 1.5, 2/7" value={qty} onChange={(e) => setQty(e.target.value)} autoFocus />
@@ -67,6 +68,7 @@ export default function AmountPicker({ food: given, initialG, submitLabel, onDon
         <button className="ghost" onClick={onCancel}>Back</button>
         <button className="primary grow" disabled={!(g > 0)} onClick={() => onDone(g, amount, days)}>{days > 1 ? `${submitLabel} for ${days} days` : submitLabel}</button>
       </div>
+      {onSwap && <button className="ghost wide" onClick={onSwap}>Wrong food? Choose another</button>}
     </div>
   )
 }
