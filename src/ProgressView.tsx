@@ -63,8 +63,8 @@ export default function ProgressView({ profile, weights, entries, onGoal, onWeig
 
   return (
     <section>
-      <h1>Progress</h1>
-      <div className="card goal">
+      <div className="dayhead"><h1>Progress</h1></div>
+      <div className="card">
         <div className="lifthead">
           <div>
             <p className="lbl">Goal</p>

@@ -14,7 +14,12 @@ import SettingsView from './SettingsView'
 import ProgressView from './ProgressView'
 
 type Tab = 'today' | 'log' | 'progress' | 'setup'
-const TABS: [Tab, string][] = [['today', 'Today'], ['log', 'Log'], ['progress', 'Progress'], ['setup', 'Setup']]
+const TABS: [Tab, string, string][] = [
+  ['today', 'Today', 'M12 3a9 9 0 1 0 9 9M12 3v9h9'],
+  ['log', 'Log', 'M6 3v6a2.5 2.5 0 0 0 5 0V3M8.5 11.5V21M17.5 21v-7H15V7c0-2.5 1-4 2.5-4z'],
+  ['progress', 'Progress', 'M3 17l6-6 4 4 8-9M15 6h6v6'],
+  ['setup', 'Setup', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5'],
+]
 
 export default function App() {
   const cloud = cloudAvailable()
@@ -102,7 +107,7 @@ export default function App() {
       </main>
     )
 
-  const status = !store ? '' : store.mode === 'local' ? 'Saved on this device only' : !online ? 'Offline: will sync' : snap.pending ? 'Saving…' : 'Synced'
+  const status = !store ? '' : store.mode === 'local' ? 'Saved on this device only' : !online ? 'Offline: will sync' : snap.pending ? 'Saving…' : ''
 
   return (
     <div className="app">
@@ -110,7 +115,7 @@ export default function App() {
         <span className="brand">FoodINC</span>
         <span className={`status ${online ? '' : 'off'}`}>{status}</span>
       </header>
-      <main className="view">
+      <main className="view" key={tab}>
         {tab === 'today' && <TodayView profile={snap.profile} weights={snap.weights} entries={snap.entries} onWeight={(d, kg) => store?.saveWeight(d, kg)} onLog={() => { setLogDate(todayLocal()); setTab('log') }} onProgress={() => setTab('progress')} ideas={todayNeed ? suggest(todayNeed, recentFoods, 4) : []} plate={todayNeed ? mealIdea(todayNeed) : null} onAdd={addIdeas}
           shelf={shelf} onLogBatch={logBatch} onOpenBatch={(id) => setOpen({ id, date: todayLocal(), meal: defaultMeal() })} onCook={() => setCooking(true)} />}
         {tab === 'log' && <LogViewDefault date={logDate} onDate={setLogDate} entries={snap.entries} foods={snap.foods} onSave={(e) => store?.saveEntry(e)} onDelete={(id) => store?.deleteEntry(id)} onSaveFood={(f) => store?.saveFood(f)} onDeleteFood={(id) => store?.deleteFood(id)} ideasFor={ideasFor} meals={snap.meals} onSaveMeal={(m) => store?.saveMeal(m)} onDeleteMeal={(id) => store?.deleteMeal(id)}
@@ -127,7 +132,7 @@ export default function App() {
       )}
       {toast && <div className="toast" role="status"><span>{toast.text}</span><button onClick={() => { toast.undo(); setToast(null) }}>Undo</button></div>}
       <nav className="tabs">
-        {TABS.map(([t, label]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{label}</button>)}
+        {TABS.map(([t, label, icon]) => <button key={t} className={tab === t ? 'on' : ''} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}><svg viewBox="0 0 24 24" aria-hidden><path d={icon} /></svg>{label}</button>)}
       </nav>
     </div>
   )

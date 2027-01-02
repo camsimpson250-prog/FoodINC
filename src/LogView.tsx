@@ -45,22 +45,23 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
   return (
     <section>
       <div className="dayhead">
-        <h1>{dateLabel(date)}</h1>
+        <div className="daytitle"><h1>{dateLabel(date)}</h1><span className="daycount">{fmt(total.kcal ?? 0, 'kcal')} kcal</span></div>
         <div className="dayctl">
-          <button className="ghost" onClick={() => onDate(shiftDate(date, -1))} aria-label="Previous day">‹</button>
+          <button className="ghost" onClick={() => onDate(shiftDate(date, -1))} aria-label="Previous day"><svg viewBox="0 0 24 24" aria-hidden><path d="M15 5l-7 7 7 7" /></svg></button>
           <input type="date" value={date} max={maxDate} onChange={(e) => e.target.value && onDate(e.target.value)} />
-          <button className="ghost" onClick={() => onDate(shiftDate(date, 1))} disabled={date >= maxDate} aria-label="Next day">›</button>
+          <button className="ghost" onClick={() => onDate(shiftDate(date, 1))} disabled={date >= maxDate} aria-label="Next day"><svg viewBox="0 0 24 24" aria-hidden><path d="M9 5l7 7-7 7" /></svg></button>
         </div>
       </div>
       {date > today && <p className="small muted">Planned. These count once the day comes.</p>}
-      <p className="muted">{fmt(total.kcal ?? 0, 'kcal')} kcal · {fmt(total.protein ?? 0, 'g')} protein · {fmt(total.carbs ?? 0, 'g')} carbs · {fmt(total.fat ?? 0, 'g')} fat</p>
+      <p className="muted">{fmt(total.protein ?? 0, 'g')} protein · {fmt(total.carbs ?? 0, 'g')} carbs · {fmt(total.fat ?? 0, 'g')} fat</p>
       {MEALS.map((m) => {
         const list = day.filter((e) => e.meal === m)
         const kcal = sum(list.map((e) => scale(e.food.per100, e.g))).kcal ?? 0
+        const now = date === today && m === defaultMeal() // the red card: the meal you're most likely logging
         const prev = list.length ? null : lastMeal(entries, date, m)
         return (
-          <div className="meal" key={m}>
-            <div className="mealhead"><h2>{MEAL_LABEL[m]}</h2><span className="muted">{list.length ? `${fmt(kcal, 'kcal')} kcal` : ''}</span></div>
+          <div className={`meal ${now ? 'ember' : ''}`} key={m}>
+            <div className="mealhead"><h2>{MEAL_LABEL[m]}</h2><span className="kcal">{list.length ? `${fmt(kcal, 'kcal')} kcal` : ''}</span></div>
             <ul className="entries">
               {list.map((e) => {
                 const n = scale(e.food.per100, e.g)
@@ -76,7 +77,7 @@ export default function LogView({ date, onDate, entries, foods, onSave, onDelete
               })}
             </ul>
             <div className="mealfoot">
-              <button className="addfood" onClick={() => setAdding(m)}>+ Add food</button>
+              <button className={now ? 'go' : 'addfood'} onClick={() => setAdding(m)}>{now ? 'Add food' : '+ Add food'}</button>
               {list.length > 0 && (
                 <span className="mealacts">
                   {date >= today && list.some((e) => e.repeat) && <button className="savemeal" onClick={() => removeAll(list.filter((e) => e.repeat), `Skipped ${MEAL_LABEL[m].toLowerCase()} ${date === today ? 'today' : `on ${dateLabel(date)}`}.`)}>Skip</button>}

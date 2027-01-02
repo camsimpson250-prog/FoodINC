@@ -29,7 +29,7 @@ export default function SettingsView({ profile, weights, user, cloud, onSave, on
   }
   return (
     <section>
-      <h1>Setup</h1>
+      <div className="dayhead"><h1>Setup</h1></div>
       <div className="card">
         <h2>Your details</h2>
         <ProfileForm key={JSON.stringify(profile)} profile={profile} weightKg={latest?.kg ?? null} submitLabel="Save" onSave={onSave} />
@@ -56,7 +56,7 @@ export default function SettingsView({ profile, weights, user, cloud, onSave, on
       <div className="card">
         <h2>Your data</h2>
         <p className="small muted">Get advice from the AI of your choice: copy a summary of your last 2 weeks (targets, daily totals, weight, most-eaten foods) and paste it into a chat.</p>
-        <button className="primary wide" onClick={copySummary}>Copy Summary</button>
+        <button className="ghost wide" onClick={copySummary}>Copy Summary</button>
         {copied && <p className="small muted">{copied}</p>}
         <div className="addrow">
           <button className="ghost" onClick={() => download(`foodinc-daily-${stamp}.csv`, dailyCSV(data), 'text/csv')}>Daily totals (CSV)</button>
