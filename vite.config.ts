@@ -24,9 +24,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallbackDenylist: [/^\/__\//, /^\/api\//],
-        runtimeCaching: [
-          { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 31536000 } } },
-        ],
+        // The typefaces too, so the app opens without a signal.
+        globPatterns: ['**/*.{js,css,html,woff2}'],
       },
     }),
   ],

@@ -31,8 +31,9 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog, 
 
   return (
     <section>
-      <div className="dayhead nowrap"><div><p className="muted">{date}</p><h1>Today</h1></div><button className="primary" onClick={onLog}>+ Log food</button></div>
-      <div className="card hero cal">
+      <div className="dayhead"><h1>Today</h1><p className="muted">{date}</p></div>
+      <div className="card ember hero">
+       <div className="cal">
         <svg viewBox="0 0 120 120" className="ring" aria-hidden="true">
           <circle cx="60" cy="60" r="50" className="ring-bg" />
           <circle cx="60" cy="60" r="50" className={`ring-fg ${left < 0 ? 'over' : ''}`} strokeDasharray={`${ring * 314.16} 314.16`} transform="rotate(-90 60 60)" />
@@ -42,6 +43,8 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog, 
           <p className="big">{Number.isFinite(left) ? Math.abs(Math.round(left)).toLocaleString() : fmt(kcal, 'kcal')}</p>
           <p className="small muted">{fmt(kcal, 'kcal')} eaten of {t ? t.kcal.toLocaleString() : '—'} ({goalLabel})</p>
         </div>
+       </div>
+       <button className="go" onClick={onLog}>Log food</button>
       </div>
       <div className="card">
         <div className="mealhead"><h2>Leftovers</h2><button className="addbatch" onClick={onCook}>+ Cook a batch</button></div>
@@ -105,7 +108,7 @@ export default function TodayView({ profile, weights, entries, onWeight, onLog, 
         <h2>Morning weight</h2>
         <form className="addrow" onSubmit={(e) => { e.preventDefault(); const v = Number(wt); if (v > 0) onWeight(today, weightFrom(v, u)) }}>
           <input inputMode="decimal" value={wt} onChange={(e) => setWt(e.target.value)} placeholder={u === 'imperial' ? 'lb' : 'kg'} />
-          <button className="primary">{weights[today] ? 'Update' : 'Log'}</button>
+          <button className="ghost">{weights[today] ? 'Update' : 'Log'}</button>
         </form>
         {latest && <p className="small muted">{latest.date === today ? 'Logged' : `Last logged ${latest.date}:`} {showWeight(latest.kg, u)}</p>}
       </div>
